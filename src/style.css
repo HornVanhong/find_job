@@ -1,0 +1,254 @@
+@layer theme, base, components, utilities;
+
+@import "tailwindcss";
+@import "@heroui/styles/base" layer(base);
+@import "@heroui/styles/utilities";
+@import "@heroui/styles/variants";
+@import "@heroui/styles/themes/default" layer(theme);
+
+@import "@heroui/styles/components/alert.css" layer(components);
+@import "@heroui/styles/components/avatar.css" layer(components);
+@import "@heroui/styles/components/button.css" layer(components);
+@import "@heroui/styles/components/card.css" layer(components);
+@import "@heroui/styles/components/chip.css" layer(components);
+@import "@heroui/styles/components/close-button.css" layer(components);
+@import "@heroui/styles/components/input.css" layer(components);
+@import "@heroui/styles/components/modal.css" layer(components);
+@import "@heroui/styles/components/separator.css" layer(components);
+@import "@heroui/styles/components/skeleton.css" layer(components);
+@import "@heroui/styles/components/surface.css" layer(components);
+@import "@heroui/styles/components/tabs.css" layer(components);
+@import "@heroui/styles/components/toast.css" layer(components);
+
+@layer base {
+  :root,
+  .dark,
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --accent: #734bff;
+    --accent-foreground: #ffffff;
+    --background: #07070d;
+    --foreground: #f8fafc;
+    --surface: #10101b;
+    --surface-foreground: #f8fafc;
+    --surface-secondary: #161626;
+    --surface-secondary-foreground: #e2e8f0;
+    --surface-tertiary: #1c1c30;
+    --surface-tertiary-foreground: #e2e8f0;
+    --overlay: #121220;
+    --overlay-foreground: #f8fafc;
+    --default: #1c1c2e;
+    --default-foreground: #e2e8f0;
+    --muted: #94a3b8;
+    --focus: #8b5cf6;
+    --border: rgba(255, 255, 255, 0.1);
+    --separator: rgba(255, 255, 255, 0.08);
+    --backdrop: rgba(3, 3, 8, 0.76);
+    --surface-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px 0 rgba(0, 0, 0, 0.35);
+    --overlay-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 24px 60px rgba(0, 0, 0, 0.65);
+
+    /* Material UI (MUI) Dark Elevation Scale */
+    --mui-elevation-1:
+      0 0 0 1px rgba(255, 255, 255, 0.08),
+      0 6px 20px -4px rgba(0, 0, 0, 0.45);
+    --mui-elevation-4:
+      0 0 0 1px rgba(139, 92, 246, 0.32),
+      0 18px 40px -8px rgba(115, 75, 255, 0.22),
+      0 10px 24px -6px rgba(0, 0, 0, 0.6);
+    --mui-elevation-8:
+      0 0 0 1px rgba(255, 255, 255, 0.14),
+      0 20px 50px -8px rgba(0, 0, 0, 0.75);
+  }
+}
+
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+button,
+input,
+select {
+  font: inherit;
+}
+
+input[type="search"]::-webkit-search-cancel-button,
+input[type="search"]::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.bg-hero-lavender {
+  background:
+    radial-gradient(ellipse 65% 50% at 50% -8%, rgba(115, 75, 255, 0.28), transparent 70%),
+    radial-gradient(circle at 84% 24%, rgba(139, 92, 246, 0.16), transparent 46%),
+    radial-gradient(circle at 14% 72%, rgba(56, 189, 248, 0.08), transparent 42%),
+    linear-gradient(180deg, #090814 0%, #0b0a18 58%, #07070d 100%);
+}
+
+.text-brand-gradient {
+  background: linear-gradient(95deg, #ffffff 0%, #c4b5fd 42%, #8b5cf6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-aceternity-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@keyframes aceternity-beam-dash {
+  0% {
+    stroke-dashoffset: 320;
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    stroke-dashoffset: -320;
+    opacity: 0;
+  }
+}
+
+@keyframes aceternity-border-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-aceternity-beam {
+  stroke-dasharray: 120 220;
+  animation: aceternity-beam-dash 9s linear infinite;
+}
+
+.animate-aceternity-beam-delayed {
+  stroke-dasharray: 100 240;
+  animation: aceternity-beam-dash 12s linear infinite;
+  animation-delay: -4s;
+}
+
+.animate-aceternity-border {
+  animation: aceternity-border-spin 6s linear infinite;
+}
+
+/* Material UI (MUI) Outlined Field & Ink Ripple (Dark Obsidian) */
+.mui-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 12px;
+  background-color: #0d0d17;
+  transition:
+    border-color 150ms cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mui-field:hover:not(:focus-within) {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.mui-field:focus-within {
+  border-color: #8b5cf6;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
+}
+
+.mui-field-label {
+  position: absolute;
+  top: -8px;
+  left: 11px;
+  padding: 0 5px;
+  background-color: #0d0d17;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: #94a3b8;
+  pointer-events: none;
+  transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mui-field:focus-within .mui-field-label {
+  color: #c4b5fd;
+}
+
+.mui-paper {
+  box-shadow: var(--mui-elevation-1);
+  transition:
+    box-shadow 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.mui-paper:hover {
+  box-shadow: var(--mui-elevation-4);
+}
+
+@keyframes mui-ripple-expand {
+  0% {
+    transform: scale(0);
+    opacity: 0.34;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.mui-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: currentColor;
+  pointer-events: none;
+  transform: scale(0);
+  animation: mui-ripple-expand 520ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .animate-aceternity-beam,
+  .animate-aceternity-beam-delayed,
+  .animate-aceternity-border,
+  .mui-ripple {
+    animation: none !important;
+  }
+}
