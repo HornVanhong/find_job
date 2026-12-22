@@ -2,14 +2,18 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  ArrowLeft,
   ArrowUpDown,
   Bookmark,
+  Building2,
   ChevronDown,
   Compass,
   FileText,
   Info,
   Layers,
   LayoutGrid,
+  LogIn,
+  LogOut,
   MapPin,
   PanelLeft,
   RotateCcw,
@@ -34,6 +38,7 @@ import OpportunitiesSidebar, {
 import OpportunityInspector from '@/components/opportunities/OpportunityInspector.vue'
 import OpportunityListRow from '@/components/opportunities/OpportunityListRow.vue'
 import { CAMBODIA_LOCATIONS } from '@/data/opportunities'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type {
   CompanySummary,
@@ -45,7 +50,28 @@ import type {
 
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
 const store = useOpportunityStore()
+
+const liveCount = computed(() => store.opportunities.filter((item) => !item.isSample).length)
+const sampleCount = computed(() => store.opportunities.filter((item) => item.isSample).length)
+const hasLiveRoles = computed(() => liveCount.value > 0)
+
+const catalogBadgeLabel = computed(() => {
+  if (liveCount.value > 0 && sampleCount.value > 0) {
+    return `${liveCount.value} live · ${sampleCount.value} sample`
+  }
+  if (liveCount.value > 0) {
+    return `${liveCount.value} live opportunities`
+  }
+  return 'Sample preview data'
+})
+
+async function handleSignOut(): Promise<void> {
+  await authStore.logout()
+  workspaceMenuOpen.value = false
+  await router.push('/auth')
+}
 
 const mobileSidebarOpen = ref(false)
 const workspaceMenuOpen = ref(false)
@@ -284,13 +310,38 @@ onUnmounted(() => {
             <span class="text-sm font-bold tracking-tight text-white">Opportunities</span>
             <span class="text-slate-600">/</span>
             <span class="text-xs font-medium text-slate-400">Cambodia</span>
-            <span class="chip chip--warning chip--soft chip--sm border border-amber-500/25 bg-amber-500/10 text-amber-300">
-              <Info class="size-3" />
-              <span class="chip__label">Sample preview data</span>
+            <span
+              class="chip chip--soft chip--sm"
+              :class="
+                hasLiveRoles
+                  ? 'chip--success border border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                  : 'chip--warning border border-amber-500/25 bg-amber-500/10 text-amber-300'
+              "
+            >
+              <ShieldCheck v-if="hasLiveRoles" class="size-3" />
+              <Info v-else class="size-3" />
+              <span class="chip__label">{{ catalogBadgeLabel }}</span>
             </span>
           </div>
 
           <div class="flex shrink-0 items-center gap-2">
+            <RouterLink
+              v-if="authStore.isEmployer"
+              to="/employer"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-emerald-200 transition hover:bg-emerald-500/20"
+            >
+              <ArrowLeft class="size-3" />
+              <span>Employer Portal</span>
+            </RouterLink>
+            <RouterLink
+              v-else-if="authStore.isAdmin"
+              to="/admin"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-semibold whitespace-nowrap text-violet-200 transition hover:bg-violet-500/20"
+            >
+              <ArrowLeft class="size-3" />
+              <span>Admin Console</span>
+            </RouterLink>
+
             <RouterLink
               to="/applications"
               class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/10 hover:text-white"
@@ -303,12 +354,6 @@ onUnmounted(() => {
               class="rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
               Career Journey
-            </RouterLink>
-            <RouterLink
-              to="/#trust"
-              class="rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/10 hover:text-white"
-            >
-              Employer Trust
             </RouterLink>
 
             <div class="mx-1 h-4 w-px bg-white/10"></div>
@@ -332,6 +377,15 @@ onUnmounted(() => {
               <span class="font-bold tabular-nums">{{ store.savedCount }}</span>
             </button>
 
+            <RouterLink
+              v-if="!authStore.isAuthenticated"
+              to="/auth"
+              class="button button--primary button--sm whitespace-nowrap text-xs shadow-md shadow-[#734bff]/25"
+            >
+              <LogIn class="size-3.5" />
+              <span>Sign In</span>
+            </RouterLink>
+
             <div ref="workspaceMenuRef" class="relative">
               <button
                 type="button"
@@ -341,7 +395,9 @@ onUnmounted(() => {
                 @click="workspaceMenuOpen = !workspaceMenuOpen"
               >
                 <UserRound class="size-3.5 text-violet-400" />
-                <span>Guest Preview</span>
+                <span class="max-w-36 truncate">
+                  {{ authStore.user ? authStore.user.fullName : 'Guest Preview' }}
+                </span>
                 <ChevronDown class="size-3 text-slate-400" />
               </button>
 
@@ -352,20 +408,45 @@ onUnmounted(() => {
               >
                 <div class="border-b border-white/10 pb-2.5">
                   <div class="flex items-center justify-between gap-2">
-                    <p class="text-xs font-bold text-white">Candidate Workspace</p>
+                    <p class="truncate text-xs font-bold text-white">
+                      {{ authStore.user ? authStore.user.fullName : 'Candidate Workspace' }}
+                    </p>
                     <span
                       class="rounded border border-violet-500/30 bg-violet-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-violet-300"
                     >
-                      Phase 1 Guest
+                      {{ authStore.user ? authStore.user.role : 'Guest' }}
                     </span>
                   </div>
-                  <p class="mt-1 text-[11px] leading-4 text-slate-400">
-                    Preview mode active. Uploaded CVs and draft applications stay in your local
-                    browser.
+                  <p class="mt-1 truncate text-[11px] leading-4 text-slate-400">
+                    {{
+                      authStore.user
+                        ? authStore.user.email
+                        : 'Sign in or create an account to save applications and CVs.'
+                    }}
                   </p>
                 </div>
 
                 <div class="mt-2 space-y-1">
+                  <RouterLink
+                    v-if="authStore.isEmployer"
+                    to="/employer"
+                    role="menuitem"
+                    class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-white/10"
+                    @click="workspaceMenuOpen = false"
+                  >
+                    <Building2 class="size-3.5" />
+                    Employer Portal
+                  </RouterLink>
+                  <RouterLink
+                    v-if="authStore.isAdmin"
+                    to="/admin"
+                    role="menuitem"
+                    class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-violet-300 transition hover:bg-white/10"
+                    @click="workspaceMenuOpen = false"
+                  >
+                    <ShieldCheck class="size-3.5" />
+                    Admin Console
+                  </RouterLink>
                   <RouterLink
                     to="/cv"
                     role="menuitem"
@@ -430,6 +511,29 @@ onUnmounted(() => {
                     <ShieldCheck class="size-3.5 text-emerald-400" />
                     Employer Verification
                   </RouterLink>
+
+                  <div class="mt-1.5 border-t border-white/10 pt-1.5">
+                    <button
+                      v-if="authStore.isAuthenticated"
+                      type="button"
+                      role="menuitem"
+                      class="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-rose-300 transition hover:bg-white/10"
+                      @click="handleSignOut"
+                    >
+                      <LogOut class="size-3.5" />
+                      Sign Out
+                    </button>
+                    <RouterLink
+                      v-else
+                      to="/auth"
+                      role="menuitem"
+                      class="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-violet-300 transition hover:bg-white/10"
+                      @click="workspaceMenuOpen = false"
+                    >
+                      <LogIn class="size-3.5" />
+                      Sign In / Register
+                    </RouterLink>
+                  </div>
                 </div>
               </div>
             </div>
@@ -447,7 +551,7 @@ onUnmounted(() => {
                   <span>Cambodia Career Discovery</span>
                 </div>
                 <h1 class="mt-2 text-3xl font-extrabold tracking-[-0.045em] text-white sm:text-[2.65rem]">
-                  Explore sample opportunities
+                  {{ hasLiveRoles ? 'Explore career opportunities' : 'Explore sample opportunities' }}
                 </h1>
                 <p class="mt-1 text-sm text-slate-300">
                   Filter transparent internships, entry-level roles, and full-time openings by
@@ -618,8 +722,7 @@ onUnmounted(() => {
                   <p class="text-sm font-semibold text-white">
                     Showing
                     <span class="tabular-nums">{{ store.filteredOpportunities.length }}</span>
-                    sample
-                    {{ store.filteredOpportunities.length === 1 ? 'opportunity' : 'opportunities' }}
+                    {{ hasLiveRoles ? '' : 'sample ' }}{{ store.filteredOpportunities.length === 1 ? 'opportunity' : 'opportunities' }}
                   </p>
                 </div>
 
@@ -681,7 +784,9 @@ onUnmounted(() => {
               v-else-if="store.filteredOpportunities.length === 0"
               class="rounded-2xl border border-dashed border-white/15 bg-[#10101b] p-12 text-center"
             >
-              <p class="text-base font-bold text-white">No matching sample opportunities</p>
+              <p class="text-base font-bold text-white">
+                {{ hasLiveRoles ? 'No matching opportunities' : 'No matching sample opportunities' }}
+              </p>
               <p class="mx-auto mt-2 max-w-md text-sm text-slate-400">
                 Try another keyword, switch Cambodian locations, or reset active filters.
               </p>

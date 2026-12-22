@@ -11,6 +11,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from 'lucide-vue-next'
 import BackgroundBeams from '@/components/aceternity/BackgroundBeams.vue'
 import AppFooter from '@/components/common/AppFooter.vue'
@@ -33,6 +34,11 @@ const isDragging = ref(false)
 const uploadError = ref('')
 const isProcessing = ref(false)
 const fileInputRef = ref<HTMLInputElement | null>(null)
+const uploadedPopupDoc = ref<{
+  originalName: string
+  sizeBytes: number
+  isSample?: boolean
+} | null>(null)
 
 const savedSessionUrl = computed(() =>
   store.savedCv ? store.getSavedCvSessionUrl(store.savedCv.id) : undefined,
@@ -69,7 +75,12 @@ async function processSelectedFile(file: File | undefined): Promise<void> {
 
   isProcessing.value = true
   try {
-    await store.uploadCvFile(file, true)
+    const saved = await store.uploadCvFile(file, true)
+    uploadedPopupDoc.value = {
+      originalName: saved.originalName,
+      sizeBytes: saved.sizeBytes,
+      isSample: saved.isSample,
+    }
   } catch (err) {
     uploadError.value = err instanceof Error ? err.message : 'Unable to upload CV file.'
   } finally {
@@ -99,7 +110,12 @@ async function loadSampleCvTemplate(): Promise<void> {
       const file = new File([pdfBytes.slice().buffer], 'nextstep-sample-cv-template.pdf', {
         type: 'application/pdf',
       })
-      await store.uploadCvFile(file, true)
+      const saved = await store.uploadCvFile(file, true)
+      uploadedPopupDoc.value = {
+        originalName: saved.originalName,
+        sizeBytes: saved.sizeBytes,
+        isSample: true,
+      }
     } catch (err) {
       uploadError.value = err instanceof Error ? err.message : 'Unable to upload sample CV.'
     } finally {
@@ -110,13 +126,18 @@ async function loadSampleCvTemplate(): Promise<void> {
 
   const dataUrl = createSamplePdfDataUrl()
   const approxBytes = Math.round((dataUrl.length * 3) / 4)
-  store.setSavedCv({
+  const saved = store.setSavedCv({
     originalName: 'nextstep-sample-cv-template.pdf',
     mimeType: 'application/pdf',
     sizeBytes: approxBytes,
     dataUrl,
     isSample: true,
   })
+  uploadedPopupDoc.value = {
+    originalName: saved.originalName,
+    sizeBytes: saved.sizeBytes,
+    isSample: true,
+  }
 }
 </script>
 
@@ -349,5 +370,76 @@ async function loadSampleCvTemplate(): Promise<void> {
     </main>
 
     <AppFooter />
+
+    <!-- CV Upload Success Pop-up Modal -->
+    <Teleport to="body">
+      <div
+        v-if="uploadedPopupDoc"
+        class="modal__backdrop modal__backdrop--blur p-4 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cv-upload-popup-title"
+        @click.self="uploadedPopupDoc = null"
+      >
+        <div
+          class="modal__dialog relative w-full max-w-md rounded-2xl border border-emerald-500/35 bg-[#11111d] p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+        >
+          <button
+            type="button"
+            class="button button--outline button--icon-only button--sm absolute top-4 right-4 border-white/15 bg-white/5 text-slate-300 hover:bg-white/10"
+            aria-label="Close confirmation pop-up"
+            @click="uploadedPopupDoc = null"
+          >
+            <X class="size-4" />
+          </button>
+
+          <div
+            class="mx-auto grid size-14 place-items-center rounded-2xl border border-emerald-400/40 bg-emerald-500/20 text-emerald-300 shadow-md shadow-emerald-500/20"
+          >
+            <CheckCircle2 class="size-7" />
+          </div>
+
+          <h2 id="cv-upload-popup-title" class="mt-4 text-lg font-extrabold text-white">
+            CV Submitted Successfully!
+          </h2>
+          <p class="mt-1.5 text-xs leading-5 text-slate-300">
+            {{
+              authStore.isCandidate
+                ? 'Your CV has been securely uploaded to your NextStep profile and is ready for 1-click job applications.'
+                : 'Your CV is saved in your workspace preview and ready to attach when applying.'
+            }}
+          </p>
+
+          <div class="mt-4 rounded-xl border border-white/10 bg-[#0a0a13] p-3.5 text-left text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-slate-400">File name</span>
+              <span class="truncate font-semibold text-violet-300">{{ uploadedPopupDoc.originalName }}</span>
+            </div>
+            <div class="mt-2 flex items-center justify-between gap-2">
+              <span class="text-slate-400">Size</span>
+              <span class="font-semibold text-white tabular-nums">{{ formatFileSize(uploadedPopupDoc.sizeBytes) }}</span>
+            </div>
+          </div>
+
+          <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <RouterLink
+              to="/jobs"
+              class="button button--primary button--sm shadow-md shadow-[#734bff]/35"
+              @click="uploadedPopupDoc = null"
+            >
+              <span>Browse Jobs &amp; Apply</span>
+              <ArrowRight class="size-3.5" />
+            </RouterLink>
+            <button
+              type="button"
+              class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
+              @click="uploadedPopupDoc = null"
+            >
+              View CV Preview
+            </button>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>

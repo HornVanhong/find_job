@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   Bookmark,
   Briefcase,
+  Building2,
   Compass,
   FileText,
   Globe,
   GraduationCap,
   Home,
+  LogIn,
+  LogOut,
   Send,
   ShieldCheck,
   Sparkles,
   Users,
   X,
 } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 
 export type SidebarPreset =
@@ -37,6 +42,8 @@ const emit = defineEmits<{
   (e: 'close-mobile'): void
 }>()
 
+const router = useRouter()
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 
 const counts = computed(() => {
@@ -84,6 +91,12 @@ const activePreset = computed<SidebarPreset | null>(() => {
 function handlePreset(preset: SidebarPreset): void {
   emit('select-preset', preset)
   emit('close-mobile')
+}
+
+async function handleSignOut(): Promise<void> {
+  await authStore.logout()
+  emit('close-mobile')
+  await router.push('/auth')
 }
 </script>
 
@@ -226,6 +239,32 @@ function handlePreset(preset: SidebarPreset): void {
           Workspace
         </p>
         <nav class="mt-1.5 space-y-0.5" aria-label="Workspace shortcuts">
+          <RouterLink
+            v-if="authStore.isEmployer"
+            to="/employer"
+            class="flex items-center justify-between rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2 py-1.5 text-[13px] font-semibold text-emerald-200 transition hover:bg-emerald-500/15"
+            @click="emit('close-mobile')"
+          >
+            <span class="flex items-center gap-2">
+              <Building2 class="size-3.5 shrink-0 text-emerald-400" />
+              <span>Employer Portal</span>
+            </span>
+            <span class="text-[10px] font-bold tracking-wide text-emerald-300 uppercase">Manage</span>
+          </RouterLink>
+
+          <RouterLink
+            v-if="authStore.isAdmin"
+            to="/admin"
+            class="flex items-center justify-between rounded-lg border border-violet-500/25 bg-violet-500/10 px-2 py-1.5 text-[13px] font-semibold text-violet-200 transition hover:bg-violet-500/15"
+            @click="emit('close-mobile')"
+          >
+            <span class="flex items-center gap-2">
+              <ShieldCheck class="size-3.5 shrink-0 text-violet-400" />
+              <span>Admin Console</span>
+            </span>
+            <span class="text-[10px] font-bold tracking-wide text-violet-300 uppercase">Mod</span>
+          </RouterLink>
+
           <button
             type="button"
             class="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-[13px] font-medium transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#734bff]"
@@ -330,16 +369,53 @@ function handlePreset(preset: SidebarPreset): void {
     </div>
 
     <div class="mt-4 border-t border-white/10 pt-3">
-      <div class="card card--default border border-white/10 bg-[#11111d] px-2.5 py-2">
+      <div
+        v-if="authStore.user"
+        class="card card--default border border-white/10 bg-[#11111d] px-2.5 py-2.5"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="truncate text-xs font-semibold text-white">
+            {{ authStore.user.fullName }}
+          </span>
+          <span
+            class="chip chip--default chip--soft chip--sm shrink-0 border border-violet-500/30 bg-violet-500/15 text-violet-300"
+          >
+            <span class="chip__label">{{ authStore.user.role }}</span>
+          </span>
+        </div>
+        <p class="mt-0.5 truncate text-[11px] leading-4 text-slate-400">
+          {{ authStore.user.companyName || authStore.user.email }}
+        </p>
+        <button
+          type="button"
+          class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-[11px] font-semibold text-rose-300 transition hover:bg-rose-500/10"
+          @click="handleSignOut"
+        >
+          <LogOut class="size-3" />
+          <span>Sign Out</span>
+        </button>
+      </div>
+
+      <div v-else class="card card--default border border-white/10 bg-[#11111d] px-2.5 py-2.5">
         <div class="flex items-center justify-between gap-2">
           <span class="text-[11px] font-semibold text-white">Guest Explorer</span>
-          <span class="chip chip--default chip--soft chip--sm border border-violet-500/30 bg-violet-500/15 text-violet-300">
-            <span class="chip__label">Phase 1</span>
+          <span
+            class="chip chip--default chip--soft chip--sm border border-violet-500/30 bg-violet-500/15 text-violet-300"
+          >
+            <span class="chip__label">Preview</span>
           </span>
         </div>
         <p class="mt-1 text-[11px] leading-4 text-slate-400">
-          Sample preview data · Accounts in Phase 2
+          Sign in to sync your CV, saved jobs, and applications.
         </p>
+        <RouterLink
+          to="/auth"
+          class="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#734bff] px-2 py-1.5 text-[11px] font-semibold text-white shadow-sm shadow-[#734bff]/30 transition hover:bg-[#825dff]"
+          @click="emit('close-mobile')"
+        >
+          <LogIn class="size-3" />
+          <span>Sign In / Register</span>
+        </RouterLink>
       </div>
     </div>
 

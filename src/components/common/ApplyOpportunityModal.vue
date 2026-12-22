@@ -64,6 +64,8 @@ const locationOptions = computed<string[]>(() => [
   'Other / Outside listed cities',
 ])
 
+const isPreviewMode = computed(() => !authStore.isCandidate)
+const bodyScrollRef = ref<HTMLElement | null>(null)
 const fullName = ref('')
 const email = ref('')
 const phone = ref('')
@@ -284,6 +286,7 @@ async function handleSubmit(): Promise<void> {
       confirmedChecklistItems: confirmedChecklistItems.value,
     })
     submittedRecord.value = record
+    bodyScrollRef.value?.scrollTo({ top: 0, behavior: 'smooth' })
   } catch (err) {
     submitError.value =
       err instanceof ApiClientError || err instanceof Error
@@ -335,10 +338,12 @@ onUnmounted(() => {
         >
           <div>
             <div class="flex flex-wrap items-center gap-2">
-              <BaseBadge tone="indigo">Apply · Phase 1 Preview</BaseBadge>
+              <BaseBadge :tone="isPreviewMode ? 'indigo' : 'emerald'">
+                {{ isPreviewMode ? 'Apply · Local Preview' : 'Direct Application' }}
+              </BaseBadge>
               <BaseBadge v-if="opportunity.companyVerified" tone="emerald">
                 <ShieldCheck class="size-3" />
-                Verified sample
+                {{ opportunity.isSample ? 'Verified sample' : 'Verified employer' }}
               </BaseBadge>
             </div>
             <h2
@@ -372,52 +377,45 @@ onUnmounted(() => {
         </div>
 
         <!-- Scrollable Body -->
-        <div class="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 pt-5 pb-6">
-          <div class="alert alert--warning border border-amber-500/25 bg-amber-500/10 py-2.5">
-            <span class="alert__indicator text-amber-300">
-              <Info class="size-4" />
-            </span>
-            <p class="alert__description text-xs leading-5 text-amber-100">
-              <strong>Phase 1 Local Preview:</strong> Submissions validate your CV and save locally
-              in your browser workspace so you can practice applying and tracking stages. No data
-              or file bytes are transmitted to external employers.
-            </p>
-          </div>
-
-          <!-- Success Confirmation View -->
+        <div ref="bodyScrollRef" class="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 pt-5 pb-6">
+          <!-- Success Confirmation Pop-up View -->
           <div
             v-if="submittedRecord"
-            class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-6 text-center"
+            role="status"
+            aria-live="polite"
+            class="rounded-2xl border border-emerald-500/35 bg-gradient-to-b from-emerald-500/15 via-emerald-500/8 to-[#0a0a13] p-6 text-center shadow-lg shadow-emerald-500/10 sm:p-7"
           >
             <div
-              class="mx-auto grid size-12 place-items-center rounded-2xl border border-emerald-400/30 bg-emerald-500/20 text-emerald-300"
+              class="mx-auto grid size-14 place-items-center rounded-2xl border border-emerald-400/40 bg-emerald-500/20 text-emerald-300 shadow-md shadow-emerald-500/20"
             >
-              <CheckCircle2 class="size-6" />
+              <CheckCircle2 class="size-7" />
             </div>
-            <h3 class="mt-4 text-lg font-bold text-white">Preview application submitted</h3>
+            <h3 class="mt-4 text-xl font-extrabold tracking-tight text-white">
+              {{ isPreviewMode ? 'CV & Preview Application Submitted!' : 'CV & Application Submitted Successfully!' }}
+            </h3>
             <p class="mx-auto mt-1.5 max-w-md text-xs leading-5 text-slate-300">
-              Your application for <strong class="text-white">{{ opportunity.title }}</strong> at
-              {{ company?.name ?? opportunity.companyName }} is now tracked in your workspace.
+              Your CV and application for <strong class="text-white">{{ opportunity.title }}</strong> at
+              <strong class="text-white">{{ company?.name ?? opportunity.companyName }}</strong> have been saved and submitted.
             </p>
 
             <div
-              class="mx-auto mt-5 max-w-md rounded-xl border border-white/10 bg-[#0a0a13] p-4 text-left text-xs"
+              class="mx-auto mt-5 max-w-md rounded-xl border border-white/10 bg-[#0a0a13]/90 p-4 text-left text-xs"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-slate-400">Applicant</span>
                 <span class="font-semibold text-white">{{ submittedRecord.fullName }}</span>
               </div>
-              <div class="mt-2 flex items-center justify-between gap-2">
-                <span class="text-slate-400">Attached CV</span>
-                <span class="font-semibold text-violet-300">
+              <div class="mt-2.5 flex items-center justify-between gap-2">
+                <span class="text-slate-400">Submitted CV</span>
+                <span class="truncate font-semibold text-violet-300">
                   {{ submittedRecord.cvDocument.originalName }} ({{
                     formatFileSize(submittedRecord.cvDocument.sizeBytes)
                   }})
                 </span>
               </div>
-              <div class="mt-2 flex items-center justify-between gap-2">
+              <div class="mt-2.5 flex items-center justify-between gap-2">
                 <span class="text-slate-400">Current Stage</span>
-                <BaseBadge tone="indigo">Submitted</BaseBadge>
+                <BaseBadge tone="emerald">Submitted</BaseBadge>
               </div>
             </div>
 
@@ -457,7 +455,7 @@ onUnmounted(() => {
                 class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
                 @click="store.closeApplyModal()"
               >
-                Keep browsing
+                Done
               </button>
             </div>
           </div>
@@ -475,7 +473,7 @@ onUnmounted(() => {
               </div>
               <div>
                 <h3 class="text-base font-bold text-white">
-                  You already have an active preview application
+                  You already have an active application
                 </h3>
                 <p class="mt-1 text-xs leading-5 text-slate-300">
                   NextStep prevents duplicate active applications for the same opportunity. You can
@@ -509,8 +507,8 @@ onUnmounted(() => {
             </div>
           </div>
 
-          <!-- Dedicated Modal CV Preview Pane (preserves form inputs via v-show below) -->
-          <div v-if="showInlineCvPreview && cvPreviewDoc" class="space-y-4">
+          <!-- Dedicated Modal CV Preview Pane (preserves form inputs) -->
+          <div v-else-if="showInlineCvPreview && cvPreviewDoc" class="space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
@@ -538,6 +536,18 @@ onUnmounted(() => {
             novalidate
             @submit.prevent="handleSubmit"
           >
+            <div
+              v-if="isPreviewMode"
+              class="alert alert--warning border border-amber-500/25 bg-amber-500/10 py-2.5"
+            >
+              <span class="alert__indicator text-amber-300">
+                <Info class="size-4" />
+              </span>
+              <p class="alert__description text-xs leading-5 text-amber-100">
+                <strong>Local Preview Mode:</strong> Sign in with a Candidate account to submit directly
+                to employers. Currently, submissions validate your CV and save locally in your browser workspace.
+              </p>
+            </div>
             <div
               v-if="submitError"
               role="alert"
@@ -839,10 +849,19 @@ onUnmounted(() => {
             v-ripple
             type="submit"
             form="nextstep-apply-form"
-            class="button button--primary button--sm shadow-[0_6px_20px_rgba(115,75,255,0.4)]"
+            :disabled="isSubmitting"
+            class="button button--primary button--sm shadow-[0_6px_20px_rgba(115,75,255,0.4)] disabled:opacity-60"
           >
             <Send class="size-3.5" />
-            <span>Submit Preview Application</span>
+            <span>
+              {{
+                isSubmitting
+                  ? 'Submitting...'
+                  : isPreviewMode
+                    ? 'Submit Preview Application'
+                    : 'Submit Application'
+              }}
+            </span>
           </button>
         </div>
 

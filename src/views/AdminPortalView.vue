@@ -31,6 +31,8 @@ import {
   XCircle,
   Zap,
 } from 'lucide-vue-next'
+import type { ApexOptions } from 'apexcharts'
+import ApexChart from '@/components/common/ApexChart.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import CompanyLogo from '@/components/common/CompanyLogo.vue'
 import { ApiClientError, apiRequest } from '@/api/client'
@@ -255,6 +257,52 @@ const globalSearchResultsCount = computed(() => {
   )
 })
 
+const adminBreakdownSeries = computed(() => [
+  {
+    name: 'Count',
+    data: [
+      verifiedCompaniesCount.value,
+      metrics.value?.pendingCompanies ?? 0,
+      metrics.value?.publishedOpportunities ?? 0,
+      Math.max(0, users.value.length - suspendedUsersCount.value),
+      metrics.value?.openReports ?? 0,
+    ],
+  },
+])
+
+const adminBreakdownOptions = computed<ApexOptions>(() => ({
+  chart: { type: 'bar', height: 220 },
+  plotOptions: {
+    bar: {
+      horizontal: true,
+      distributed: true,
+      borderRadius: 6,
+      barHeight: '55%',
+    },
+  },
+  colors: ['#10b981', '#fbbf24', '#8b5cf6', '#38bdf8', '#fb7185'],
+  dataLabels: {
+    enabled: true,
+    style: { colors: ['#f8fafc'], fontSize: '11px', fontWeight: '700' },
+  },
+  legend: { show: false },
+  grid: {
+    borderColor: 'rgba(255,255,255,0.08)',
+    xaxis: { lines: { show: true } },
+    yaxis: { lines: { show: false } },
+  },
+  xaxis: {
+    categories: ['Verified Cos', 'Pending Cos', 'Live Roles', 'Active Users', 'Open Reports'],
+    labels: { style: { colors: '#94a3b8', fontSize: '10px' } },
+    axisBorder: { show: false },
+    axisTicks: { show: false },
+  },
+  yaxis: {
+    labels: { style: { colors: '#cbd5e1', fontSize: '11px', fontWeight: 600 } },
+  },
+  tooltip: { theme: 'dark' },
+}))
+
 function selectSection(section: SidebarSection): void {
   activeSection.value = section
   mobileSidebarOpen.value = false
@@ -401,11 +449,6 @@ function formatDate(iso: string): string {
   } catch {
     return iso
   }
-}
-
-function percentOf(part: number, total: number): number {
-  if (total <= 0) return 0
-  return Math.min(100, Math.max(4, Math.round((part / total) * 100)))
 }
 
 function handleGlobalShortcut(event: KeyboardEvent): void {
@@ -1192,50 +1235,13 @@ onUnmounted(() => {
                   </div>
                 </div>
 
-                <!-- Live Platform Distribution -->
-                <div class="rounded-2xl border border-white/10 bg-[#0d0e1a] p-5 space-y-4">
-                  <h2 class="text-sm font-bold text-white">Platform Breakdown</h2>
-
-                  <div class="space-y-3 text-xs">
-                    <div>
-                      <div class="flex justify-between text-slate-300">
-                        <span>Verified Companies</span>
-                        <span class="font-bold text-emerald-300 tabular-nums">{{ verifiedCompaniesCount }} / {{ companies.length }}</span>
-                      </div>
-                      <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div
-                          class="h-full rounded-full bg-emerald-400"
-                          :style="{ width: `${percentOf(verifiedCompaniesCount, companies.length)}%` }"
-                        ></div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div class="flex justify-between text-slate-300">
-                        <span>Published Opportunities</span>
-                        <span class="font-bold text-violet-300 tabular-nums">{{ metrics?.publishedOpportunities ?? 0 }} / {{ opportunities.length }}</span>
-                      </div>
-                      <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div
-                          class="h-full rounded-full bg-violet-400"
-                          :style="{ width: `${percentOf(metrics?.publishedOpportunities ?? 0, opportunities.length)}%` }"
-                        ></div>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div class="flex justify-between text-slate-300">
-                        <span>Active Users</span>
-                        <span class="font-bold text-sky-300 tabular-nums">{{ users.length - suspendedUsersCount }} / {{ users.length }}</span>
-                      </div>
-                      <div class="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/10">
-                        <div
-                          class="h-full rounded-full bg-sky-400"
-                          :style="{ width: `${percentOf(users.length - suspendedUsersCount, users.length)}%` }"
-                        ></div>
-                      </div>
-                    </div>
+                <!-- Live Platform Distribution (ApexCharts) -->
+                <div class="rounded-2xl border border-white/10 bg-[#0d0e1a] p-5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-white">Platform Breakdown</h2>
+                    <BaseBadge tone="indigo">ApexCharts</BaseBadge>
                   </div>
+                  <ApexChart :options="adminBreakdownOptions" :series="adminBreakdownSeries" />
                 </div>
               </div>
             </section>

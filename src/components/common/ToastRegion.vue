@@ -10,7 +10,7 @@ const store = useOpportunityStore()
     <div
       aria-live="polite"
       aria-atomic="true"
-      class="toast-region toast-region--bottom-end !z-50 !bottom-5 !end-5"
+      class="toast-region toast-region--bottom-end !z-[2000] !bottom-5 !end-5"
     >
       <Transition
         enter-active-class="transition duration-200 ease-out"
