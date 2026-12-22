@@ -189,6 +189,15 @@ const extraSkillsCount = computed(() =>
               <MapPin class="size-3.5 shrink-0 text-violet-400" />
               <span class="truncate">{{ props.opportunity.location }} · {{ props.opportunity.workMode }}</span>
             </p>
+            <a
+              v-if="props.opportunity.mapUrl"
+              :href="props.opportunity.mapUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 underline-offset-2 hover:text-emerald-200 hover:underline"
+            >
+              <span>Interview map →</span>
+            </a>
           </div>
         </div>
 

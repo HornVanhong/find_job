@@ -168,6 +168,15 @@ onUnmounted(() => {
                 <MapPin class="size-3.5 text-violet-400" />
                 {{ props.opportunity.location }} · {{ props.opportunity.workMode }}
               </p>
+              <a
+                v-if="props.opportunity.mapUrl"
+                :href="props.opportunity.mapUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="mt-1 block text-xs font-medium text-emerald-300 underline-offset-2 hover:text-emerald-200 hover:underline"
+              >
+                Open interview Google Maps →
+              </a>
             </div>
           </div>
 

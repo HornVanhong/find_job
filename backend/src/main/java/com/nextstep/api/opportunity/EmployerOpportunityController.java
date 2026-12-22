@@ -55,6 +55,7 @@ public class EmployerOpportunityController {
             @Min(0) int salaryMax,
             @NotBlank String deadline,
             @Size(max = 255) String telegramUrl,
+            @Size(max = 500) String mapUrl,
             List<String> responsibilities,
             List<String> requiredSkills,
             List<String> readinessChecklist,
@@ -169,6 +170,7 @@ public class EmployerOpportunityController {
         entity.setSalaryMax(Math.max(req.salaryMin(), req.salaryMax()));
         entity.setDeadline(req.deadline().trim());
         entity.setTelegramUrl(normalizeTelegramUrl(req.telegramUrl()));
+        entity.setMapUrl(normalizeGoogleMapsUrl(req.mapUrl()));
         entity.setResponsibilitiesText(StringListCodec.encode(req.responsibilities()));
         entity.setRequiredSkillsText(StringListCodec.encode(req.requiredSkills()));
         entity.setReadinessChecklistText(StringListCodec.encode(req.readinessChecklist()));
@@ -229,6 +231,57 @@ public class EmployerOpportunityController {
         }
 
         return "https://t.me/" + pathWithQuery;
+    }
+
+    private static String normalizeGoogleMapsUrl(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String candidate = raw.trim();
+        if (candidate.matches(".*\\s+.*")) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_GOOGLE_MAPS_LINK",
+                    "Enter a valid Google Maps link (e.g., https://maps.app.goo.gl/... or https://www.google.com/maps/...)."
+            );
+        }
+        if (!candidate.toLowerCase(Locale.ROOT).startsWith("http://")
+                && !candidate.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            candidate = "https://" + candidate;
+        }
+
+        URI uri;
+        try {
+            uri = URI.create(candidate);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_GOOGLE_MAPS_LINK",
+                    "Enter a valid Google Maps link (e.g., https://maps.app.goo.gl/... or https://www.google.com/maps/...)."
+            );
+        }
+
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
+        String path = uri.getRawPath() != null ? uri.getRawPath() : "";
+
+        boolean isShortMapHost = "maps.app.goo.gl".equals(host) && path.length() > 1;
+        boolean isLegacyGooGl = "goo.gl".equals(host) && path.startsWith("/maps/");
+        boolean isMapsSubdomain = (host.equals("maps.google.com") || host.startsWith("maps.google.com."));
+        boolean isGoogleMapsPath = (host.equals("google.com")
+                || host.equals("www.google.com")
+                || host.startsWith("google.com.")
+                || host.startsWith("www.google.com."))
+                && path.startsWith("/maps");
+
+        if (!isShortMapHost && !isLegacyGooGl && !isMapsSubdomain && !isGoogleMapsPath) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_GOOGLE_MAPS_LINK",
+                    "Enter a valid Google Maps link (e.g., https://maps.app.goo.gl/... or https://www.google.com/maps/...)."
+            );
+        }
+
+        return candidate.startsWith("http://") ? "https://" + candidate.substring(7) : candidate;
     }
 
     private void syncOpenRolesCount(CompanyEntity company) {

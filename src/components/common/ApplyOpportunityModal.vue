@@ -441,6 +441,16 @@ onUnmounted(() => {
                 <MessageCircle class="size-3.5 text-sky-400" />
                 <span>Message on Telegram</span>
               </a>
+              <a
+                v-if="opportunity.mapUrl"
+                :href="opportunity.mapUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="button button--outline button--sm border-emerald-500/35 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20"
+              >
+                <MapPin class="size-3.5 text-emerald-400" />
+                <span>Interview Map</span>
+              </a>
               <button
                 v-ripple
                 type="button"

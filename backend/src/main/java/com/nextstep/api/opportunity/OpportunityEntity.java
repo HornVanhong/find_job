@@ -66,6 +66,9 @@ public class OpportunityEntity {
     @Column(name = "telegram_url", length = 255)
     private String telegramUrl;
 
+    @Column(name = "map_url", length = 500)
+    private String mapUrl;
+
     @Column(name = "posted_label", nullable = false, length = 80)
     private String postedLabel;
 
@@ -212,6 +215,14 @@ public class OpportunityEntity {
 
     public void setTelegramUrl(String telegramUrl) {
         this.telegramUrl = telegramUrl;
+    }
+
+    public String getMapUrl() {
+        return mapUrl;
+    }
+
+    public void setMapUrl(String mapUrl) {
+        this.mapUrl = mapUrl;
     }
 
     public String getPostedLabel() {

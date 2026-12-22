@@ -191,6 +191,27 @@ class FullStackApiIntegrationTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_TELEGRAM_LINK"));
 
+        mockMvc.perform(post("/api/v1/employer/opportunities")
+                        .cookie(empCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title":"Junior QA Engineer",
+                                  "summary":"Write automated Playwright and JUnit checks for Cambodia fintech platform.",
+                                  "type":"Full-time",
+                                  "experienceLevel":"Entry-level",
+                                  "location":"Phnom Penh",
+                                  "workMode":"Hybrid",
+                                  "salaryRange":"$450 – $650 / mo",
+                                  "salaryMin":450,
+                                  "salaryMax":650,
+                                  "deadline":"Open until filled",
+                                  "mapUrl":"https://evil.example/maps"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_GOOGLE_MAPS_LINK"));
+
         MvcResult jobRes = mockMvc.perform(post("/api/v1/employer/opportunities")
                         .cookie(empCookie)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -207,6 +228,7 @@ class FullStackApiIntegrationTests {
                                   "salaryMax":650,
                                   "deadline":"Open until filled",
                                   "telegramUrl":"@angkor_hr",
+                                  "mapUrl":"maps.app.goo.gl/PhnomPenhOffice",
                                   "responsibilities":["Build regression suite"],
                                   "requiredSkills":["Playwright","SQL"],
                                   "readinessChecklist":["1 QA project sample"]
@@ -216,6 +238,7 @@ class FullStackApiIntegrationTests {
                 .andExpect(jsonPath("$.companyVerified").value(true))
                 .andExpect(jsonPath("$.companyLogoUrl").isNotEmpty())
                 .andExpect(jsonPath("$.telegramUrl").value("https://t.me/angkor_hr"))
+                .andExpect(jsonPath("$.mapUrl").value("https://maps.app.goo.gl/PhnomPenhOffice"))
                 .andReturn();
         String newJobId = String.valueOf(parseJson(jobRes.getResponse().getContentAsString()).get("id"));
 
@@ -378,6 +401,7 @@ class FullStackApiIntegrationTests {
                                   "salaryMax":1000,
                                   "deadline":"Open until filled",
                                   "telegramUrl":"https://t.me/angkor_qa_hr",
+                                  "mapUrl":"https://www.google.com/maps/place/Phnom+Penh",
                                   "responsibilities":["Build regression suite"],
                                   "requiredSkills":["Playwright","Java 21"],
                                   "readinessChecklist":["2 QA project samples"]
@@ -385,7 +409,8 @@ class FullStackApiIntegrationTests {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("Senior QA Automation Engineer"))
-                .andExpect(jsonPath("$.telegramUrl").value("https://t.me/angkor_qa_hr"));
+                .andExpect(jsonPath("$.telegramUrl").value("https://t.me/angkor_qa_hr"))
+                .andExpect(jsonPath("$.mapUrl").value("https://www.google.com/maps/place/Phnom+Penh"));
 
         mockMvc.perform(delete("/api/v1/employer/opportunities/" + newJobId).cookie(candCookie))
                 .andExpect(status().isForbidden());

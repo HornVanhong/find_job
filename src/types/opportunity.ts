@@ -40,6 +40,7 @@ export interface Opportunity {
   deadline: string
   postedLabel: string
   telegramUrl?: string | null
+  mapUrl?: string | null
   summary: string
   responsibilities: string[]
   requiredSkills: string[]

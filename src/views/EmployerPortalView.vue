@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   ImagePlus,
+  MapPin,
   Pencil,
   Plus,
   Send,
@@ -25,6 +26,7 @@ import { ApiClientError, apiRequest } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import { validateCompanyLogoFile } from '@/utils/companyImage'
+import { normalizeGoogleMapsLink } from '@/utils/googleMapsLink'
 import { formatTelegramHandleLabel, normalizeTelegramLink } from '@/utils/telegramLink'
 
 interface CompanyProfile {
@@ -55,6 +57,7 @@ interface EmployerOpportunity {
   status: 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED'
   deadline: string
   telegramUrl?: string | null
+  mapUrl?: string | null
   responsibilities: string[]
   requiredSkills: string[]
   readinessChecklist: string[]
@@ -122,6 +125,7 @@ const jobSalaryMin = ref(400)
 const jobSalaryMax = ref(700)
 const jobDeadline = ref('Open until filled')
 const jobTelegramUrl = ref('')
+const jobMapUrl = ref('')
 const jobSkills = ref('Vue 3, TypeScript, SQL')
 const jobResponsibilities = ref('Collaborate on product modules\nWrite tests and clean documentation')
 const jobReadiness = ref('1 portfolio or capstone project\nFamiliarity with Git workflows')
@@ -301,6 +305,7 @@ function resetJobForm(): void {
   jobSalaryMax.value = 700
   jobDeadline.value = 'Open until filled'
   jobTelegramUrl.value = ''
+  jobMapUrl.value = ''
   jobSkills.value = 'Vue 3, TypeScript, SQL'
   jobResponsibilities.value = 'Collaborate on product modules\nWrite tests and clean documentation'
   jobReadiness.value = '1 portfolio or capstone project\nFamiliarity with Git workflows'
@@ -335,6 +340,7 @@ function startEditJob(job: EmployerOpportunity): void {
   jobSalaryMax.value = job.salaryMax ?? 0
   jobDeadline.value = job.deadline || 'Open until filled'
   jobTelegramUrl.value = job.telegramUrl ?? ''
+  jobMapUrl.value = job.mapUrl ?? ''
   jobSkills.value = (job.requiredSkills ?? []).join(', ')
   jobResponsibilities.value = (job.responsibilities ?? []).join('\n')
   jobReadiness.value = (job.readinessChecklist ?? []).join('\n')
@@ -345,10 +351,12 @@ async function saveJob(): Promise<void> {
   errorMessage.value = ''
   statusMessage.value = ''
   let normalizedTelegram: string | null = null
+  let normalizedMap: string | null = null
   try {
     normalizedTelegram = normalizeTelegramLink(jobTelegramUrl.value)
+    normalizedMap = normalizeGoogleMapsLink(jobMapUrl.value)
   } catch (err) {
-    errorMessage.value = err instanceof Error ? err.message : 'Invalid Telegram link.'
+    errorMessage.value = err instanceof Error ? err.message : 'Invalid contact or map link.'
     return
   }
 
@@ -373,6 +381,7 @@ async function saveJob(): Promise<void> {
         salaryMax: Number(jobSalaryMax.value),
         deadline: jobDeadline.value,
         telegramUrl: normalizedTelegram ?? '',
+        mapUrl: normalizedMap ?? '',
         requiredSkills: jobSkills.value
           .split(',')
           .map((s) => s.trim())
@@ -650,6 +659,16 @@ onUnmounted(() => {
                   />
                 </label>
               </div>
+              <label class="mui-field h-12 gap-2 px-3.5">
+                <span class="mui-field-label">Interview location Google Maps link (optional)</span>
+                <MapPin class="size-3.5 shrink-0 text-emerald-400" />
+                <input
+                  v-model="jobMapUrl"
+                  type="url"
+                  placeholder="https://maps.app.goo.gl/... or https://www.google.com/maps/..."
+                  class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+                />
+              </label>
               <label class="mui-field min-h-20 px-3.5 py-2.5">
                 <span class="mui-field-label">Summary *</span>
                 <textarea v-model="jobSummary" required rows="2" class="w-full bg-transparent text-sm text-white outline-none"></textarea>
@@ -708,6 +727,16 @@ onUnmounted(() => {
                     >
                       <Send class="size-3" />
                       <span>Telegram: {{ formatTelegramHandleLabel(job.telegramUrl) }}</span>
+                    </a>
+                    <a
+                      v-if="job.mapUrl"
+                      :href="job.mapUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20"
+                    >
+                      <MapPin class="size-3" />
+                      <span>Interview Map</span>
                     </a>
                   </div>
                 </div>

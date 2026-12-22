@@ -106,6 +106,15 @@ const emit = defineEmits<{
               <MapPin class="size-3.5 text-slate-400" />
               {{ props.opportunity.location }} · {{ props.opportunity.workMode }}
             </p>
+            <a
+              v-if="props.opportunity.mapUrl"
+              :href="props.opportunity.mapUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300 underline-offset-2 hover:text-emerald-200 hover:underline"
+            >
+              <span>Open interview Google Maps →</span>
+            </a>
           </div>
         </div>
       </div>
