@@ -23,3 +23,8 @@
 - Add indexes for opportunity status, location, type, deadline, and application lookup.
 - Store CV metadata in PostgreSQL and file bytes in private object storage.
 - Avoid exposing private documents via public URLs.
+
+## Frontend Phase 1 preview application model
+- Until backend APIs (`POST /api/v1/applications`, private document storage) connect in Phase 2, frontend application previews validate candidate inputs (`fullName`, `email`, `phone`, `location`, `cvDocument` metadata for PDF/DOC/DOCX up to 5 MB, optional `portfolioUrl` and `coverLetter`, and readiness checklist confirmation) and store non-sensitive draft records locally in browser `localStorage` (`nextstep.applications.v1`).
+- Duplicate active submissions (`submitted`, `in_review`, `interview`) for the same `opportunityId` are blocked client-side; withdrawn applications record an `application_events` entry and allow re-applying.
+- **My CV Preview Vault (`nextstep.saved_cv.v1`)**: Stores candidate CV metadata (`id`, `originalName`, `mimeType`, `sizeBytes`, `uploadedAt`, optional client-side `dataUrl` for session PDF preview) strictly in local browser state so candidates can upload, preview PDFs/metadata, and reuse their CV across applications without transmitting files to any external server.

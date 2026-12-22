@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  ArrowRight,
   Bookmark,
   Briefcase,
   Building2,
@@ -8,10 +9,12 @@ import {
   Clock,
   Info,
   MapPin,
+  Send,
   ShieldCheck,
   Sparkles,
 } from 'lucide-vue-next'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import { useOpportunityStore } from '@/stores/opportunities'
 import type { CompanySummary, Opportunity } from '@/types/opportunity'
 
 interface Props {
@@ -21,6 +24,10 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const store = useOpportunityStore()
+const isApplied = computed(() =>
+  props.opportunity ? store.hasApplied(props.opportunity.id) : false,
+)
 
 const emit = defineEmits<{
   (e: 'toggle-save', id: string): void
@@ -119,7 +126,8 @@ const monogram = computed(() => {
           </span>
           <p class="alert__description text-xs leading-5 text-slate-300">
             <strong class="text-white">Phase 1 Preview:</strong> Sample listing illustrating NextStep's transparent
-            role criteria and verified employer model. Direct applications launch in Phase 2.
+            role criteria and verified employer model. Use <strong>Apply for role</strong> below to
+            test CV attachment and application tracking.
           </p>
         </div>
 
@@ -212,14 +220,26 @@ const monogram = computed(() => {
           {{ props.opportunity.deadline }}
         </span>
 
-        <div class="flex items-center gap-2">
-          <span class="font-medium text-slate-400">Apply flow opens in Phase 2</span>
-          <button
-            type="button"
-            class="button button--primary button--sm"
-            @click="emit('toggle-save', props.opportunity.id)"
+        <div class="flex flex-wrap items-center gap-2">
+          <RouterLink
+            v-if="isApplied"
+            to="/applications"
+            class="button button--sm border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
           >
-            {{ props.saved ? 'Shortlisted ✓' : 'Add to Shortlist' }}
+            <CheckCircle2 class="size-3.5" />
+            <span>Applied · View Status</span>
+            <ArrowRight class="size-3.5" />
+          </RouterLink>
+
+          <button
+            v-else
+            v-ripple
+            type="button"
+            class="button button--primary button--sm shadow-md shadow-[#734bff]/30"
+            @click="store.openApplyModal(props.opportunity.id)"
+          >
+            <Send class="size-3.5" />
+            <span>Apply for role</span>
           </button>
         </div>
       </div>

@@ -37,15 +37,17 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       v-if="store.demoModalOpen"
-      class="modal__backdrop modal__backdrop--blur"
+      class="modal__backdrop modal__backdrop--blur p-4 sm:p-6"
       data-entering="true"
       role="dialog"
       aria-modal="true"
       aria-labelledby="demo-modal-title"
       @click.self="store.closeDemoModal"
     >
-      <div class="modal__dialog max-w-2xl overflow-hidden border border-white/15 bg-[#11111d] p-0">
-        <div class="flex items-start justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-[#1c1638] to-[#11111d] px-6 py-5">
+      <div
+        class="modal__dialog flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#11111d] p-0 shadow-[0_24px_80px_rgba(0,0,0,0.8)] sm:max-h-[calc(100dvh-4rem)]"
+      >
+        <div class="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-gradient-to-r from-[#1c1638] to-[#11111d] px-6 py-5">
           <div>
             <p class="text-[11px] font-bold tracking-wider text-violet-300 uppercase">
               Interactive Walkthrough
@@ -65,7 +67,7 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="p-6">
+        <div class="min-h-0 flex-1 overflow-y-auto p-6">
           <div class="grid grid-cols-5 gap-2">
             <button
               v-for="(stage, index) in CAREER_JOURNEY_STAGES"

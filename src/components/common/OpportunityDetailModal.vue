@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import {
+  ArrowRight,
   Bookmark,
   Building2,
   CheckCircle2,
   Info,
   MapPin,
+  Send,
   ShieldCheck,
   X,
 } from 'lucide-vue-next'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import { useOpportunityStore } from '@/stores/opportunities'
 import type { CompanySummary, Opportunity } from '@/types/opportunity'
 
 interface Props {
@@ -19,6 +22,10 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const store = useOpportunityStore()
+const isApplied = computed(() =>
+  props.opportunity ? store.hasApplied(props.opportunity.id) : false,
+)
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -44,7 +51,7 @@ onUnmounted(() => {
   <Teleport to="body">
     <div
       v-if="props.opportunity"
-      class="modal__backdrop modal__backdrop--blur"
+      class="modal__backdrop modal__backdrop--blur p-4 sm:p-6"
       data-entering="true"
       role="dialog"
       aria-modal="true"
@@ -52,10 +59,10 @@ onUnmounted(() => {
       @click.self="emit('close')"
     >
       <div
-        class="modal__dialog modal__dialog--scroll-inside max-w-2xl overflow-y-auto border border-white/15 bg-[#11111d] p-0"
+        class="modal__dialog flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#11111d] p-0 shadow-[0_24px_80px_rgba(0,0,0,0.8)] sm:max-h-[calc(100dvh-4rem)]"
       >
         <div
-          class="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-white/10 bg-[#11111d]/95 px-6 py-5 backdrop-blur"
+          class="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-[#11111d] px-6 py-4 sm:py-5"
         >
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -88,15 +95,15 @@ onUnmounted(() => {
           </button>
         </div>
 
-        <div class="modal__body space-y-6 px-6 py-6">
+        <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
           <div class="alert alert--accent border border-violet-500/25 bg-violet-500/10">
             <span class="alert__indicator text-violet-300">
               <Info class="size-4" />
             </span>
             <p class="alert__description text-xs leading-relaxed text-slate-200">
               This is a sample opportunity preview designed to demonstrate NextStep's transparent
-              role criteria and employer verification flow. Applications open in Phase 2 when
-              candidate accounts and backend services connect.
+              role criteria and application flow. Click <strong>Apply for this role</strong> below
+              to test submitting your CV in Phase 1 preview mode.
             </p>
           </div>
 
@@ -194,7 +201,7 @@ onUnmounted(() => {
         </div>
 
         <div
-          class="modal__footer sticky bottom-0 justify-between border-t border-white/10 bg-[#11111d] px-6 py-4"
+          class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#11111d] px-6 py-4"
         >
           <button
             v-ripple
@@ -206,15 +213,35 @@ onUnmounted(() => {
             <span>{{ props.saved ? 'Saved to shortlist' : 'Save opportunity' }}</span>
           </button>
 
-          <div class="flex items-center gap-2.5">
-            <span class="text-xs text-slate-400">Applications launch in Phase 2</span>
+          <div class="flex flex-wrap items-center gap-2.5">
             <button
-              v-ripple
               type="button"
-              class="button button--primary button--sm"
+              class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200 hover:bg-white/10"
               @click="emit('close')"
             >
-              Done
+              Close
+            </button>
+
+            <RouterLink
+              v-if="isApplied"
+              to="/applications"
+              class="button button--sm border border-emerald-500/35 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25"
+              @click="emit('close')"
+            >
+              <CheckCircle2 class="size-3.5" />
+              <span>Applied · Track Status</span>
+              <ArrowRight class="size-3.5" />
+            </RouterLink>
+
+            <button
+              v-else
+              v-ripple
+              type="button"
+              class="button button--primary button--sm shadow-md shadow-[#734bff]/30"
+              @click="store.openApplyModal(props.opportunity.id)"
+            >
+              <Send class="size-3.5" />
+              <span>Apply for this role</span>
             </button>
           </div>
         </div>

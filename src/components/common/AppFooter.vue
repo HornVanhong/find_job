@@ -63,6 +63,15 @@ import {
             </li>
             <li>
               <RouterLink
+                to="/applications"
+                class="inline-flex items-center gap-2 transition hover:text-violet-300"
+              >
+                <Briefcase class="size-3.5 text-slate-500" />
+                <span>Job applications</span>
+              </RouterLink>
+            </li>
+            <li>
+              <RouterLink
                 to="/journey"
                 class="inline-flex items-center gap-2 transition hover:text-violet-300"
               >
@@ -87,6 +96,15 @@ import {
             Candidates
           </h2>
           <ul class="mt-4 space-y-2.5 text-sm text-slate-400">
+            <li>
+              <RouterLink
+                to="/cv"
+                class="inline-flex items-center gap-2 transition hover:text-violet-300"
+              >
+                <Briefcase class="size-3.5 text-slate-500" />
+                <span>My CV upload &amp; preview</span>
+              </RouterLink>
+            </li>
             <li>
               <RouterLink
                 to="/#students"

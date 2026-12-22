@@ -27,19 +27,19 @@ const store = useOpportunityStore()
           data-frontmost="true"
           data-expanded="true"
           style="--offset-expanded: 0px; --toast-height: auto; box-shadow: var(--mui-elevation-8);"
-          class="toast !relative !h-auto items-center border border-white/15 bg-[#151526] text-white"
+          class="toast !relative !flex !h-auto !flex-row !flex-nowrap !items-center !gap-2.5 border border-white/15 bg-[#151526] text-white"
           :class="store.toast.tone === 'emerald' ? 'toast--success' : 'toast--accent'"
         >
           <span class="toast__indicator">
             <CheckCircle2 v-if="store.toast.tone === 'emerald'" class="size-4 text-emerald-400" />
             <Bookmark v-else class="size-4 text-violet-400" />
           </span>
-          <div class="toast__content">
+          <div class="toast__content min-w-0 flex-1">
             <span class="toast__title text-xs text-slate-100">{{ store.toast.text }}</span>
           </div>
           <button
             type="button"
-            class="button button--ghost button--icon-only button--sm toast__action text-slate-400 hover:text-white"
+            class="button button--ghost button--icon-only button--sm toast__action shrink-0 text-slate-400 hover:text-white"
             aria-label="Dismiss notification"
             @click="store.dismissToast"
           >

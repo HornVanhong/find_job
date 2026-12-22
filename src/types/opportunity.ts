@@ -90,3 +90,55 @@ export interface OpportunityFilterState {
   onlyFeatured: boolean
   sortBy: OpportunitySort
 }
+
+export type ApplicationStatus = 'submitted' | 'in_review' | 'interview' | 'withdrawn'
+
+export interface ApplicationDocumentMeta {
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+}
+
+export interface SavedCvDocument extends ApplicationDocumentMeta {
+  id: string
+  uploadedAt: string
+  dataUrl?: string
+  isSample?: boolean
+}
+
+export interface JobApplicationEvent {
+  id: string
+  oldStatus: ApplicationStatus | null
+  newStatus: ApplicationStatus
+  note: string
+  createdAt: string
+}
+
+export interface JobApplication {
+  id: string
+  opportunityId: string
+  fullName: string
+  email: string
+  phone: string
+  location: string
+  portfolioUrl?: string
+  coverLetter?: string
+  cvDocument: ApplicationDocumentMeta
+  confirmedChecklistItems: string[]
+  status: ApplicationStatus
+  appliedAt: string
+  events: JobApplicationEvent[]
+  isSample: true
+}
+
+export interface ApplicationSubmissionInput {
+  opportunityId: string
+  fullName: string
+  email: string
+  phone: string
+  location: string
+  portfolioUrl?: string
+  coverLetter?: string
+  cvDocument: ApplicationDocumentMeta
+  confirmedChecklistItems: string[]
+}

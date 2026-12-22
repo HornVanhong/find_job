@@ -4,9 +4,11 @@ import {
   Bookmark,
   Briefcase,
   Compass,
+  FileText,
   Globe,
   GraduationCap,
   Home,
+  Send,
   ShieldCheck,
   Sparkles,
   Users,
@@ -248,6 +250,41 @@ function handlePreset(preset: SidebarPreset): void {
               <span class="chip__label">{{ counts.saved }}</span>
             </span>
           </button>
+
+          <RouterLink
+            to="/applications"
+            class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+            @click="emit('close-mobile')"
+          >
+            <span class="flex items-center gap-2">
+              <Send class="size-3.5 shrink-0 text-emerald-400" />
+              <span>My Applications</span>
+            </span>
+            <span class="chip chip--sm border border-white/10 bg-white/5 text-slate-300 tabular-nums">
+              <span class="chip__label">{{ store.activeApplicationCount }}</span>
+            </span>
+          </RouterLink>
+
+          <RouterLink
+            to="/cv"
+            class="flex items-center justify-between rounded-lg px-2 py-1.5 text-[13px] font-medium text-slate-300 transition hover:bg-white/5 hover:text-white"
+            @click="emit('close-mobile')"
+          >
+            <span class="flex items-center gap-2">
+              <FileText class="size-3.5 shrink-0 text-violet-400" />
+              <span>My CV</span>
+            </span>
+            <span
+              class="chip chip--sm tabular-nums"
+              :class="
+                store.savedCv
+                  ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300'
+                  : 'border border-white/10 bg-white/5 text-slate-400'
+              "
+            >
+              <span class="chip__label">{{ store.savedCv ? 'Ready' : 'Add' }}</span>
+            </span>
+          </RouterLink>
         </nav>
       </div>
 

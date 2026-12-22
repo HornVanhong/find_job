@@ -1,13 +1,67 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { SAMPLE_COMPANIES, SAMPLE_OPPORTUNITIES } from '@/data/opportunities'
+import {
+  createJobApplicationRecord,
+  hasActiveApplication,
+  transitionApplicationStatus,
+} from '@/utils/applicationValidation'
+import {
+  buildSavedCvRecord,
+} from '@/utils/cvDocument'
 import type {
+  ApplicationSubmissionInput,
   CompanySummary,
   ExperienceLevel,
+  JobApplication,
   Opportunity,
   OpportunityFilterState,
   OpportunityType,
+  SavedCvDocument,
 } from '@/types/opportunity'
+
+const APPLICATIONS_STORAGE_KEY = 'nextstep.applications.v1'
+const SAVED_CV_STORAGE_KEY = 'nextstep.saved_cv.v1'
+
+function loadStoredCv(): SavedCvDocument | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(SAVED_CV_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (
+      parsed &&
+      typeof parsed.id === 'string' &&
+      typeof parsed.originalName === 'string' &&
+      typeof parsed.sizeBytes === 'number'
+    ) {
+      return parsed as SavedCvDocument
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+function loadStoredApplications(): JobApplication[] {
+  if (typeof window === 'undefined') return []
+  try {
+    const raw = window.localStorage.getItem(APPLICATIONS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter(
+      (item): item is JobApplication =>
+        Boolean(item) &&
+        typeof item.id === 'string' &&
+        typeof item.opportunityId === 'string' &&
+        typeof item.status === 'string' &&
+        Array.isArray(item.events),
+    )
+  } catch {
+    return []
+  }
+}
 
 export interface ToastNotice {
   id: number
@@ -19,11 +73,48 @@ export const useOpportunityStore = defineStore('opportunities', () => {
   const opportunities = ref<Opportunity[]>(SAMPLE_OPPORTUNITIES)
   const companies = ref<CompanySummary[]>(SAMPLE_COMPANIES)
   const savedIds = ref<string[]>([])
+  const savedCv = ref<SavedCvDocument | null>(loadStoredCv())
+  const sessionCvUrls = ref<Record<string, string>>({})
+  const applications = ref<JobApplication[]>(loadStoredApplications())
   const selectedOpportunityId = ref<string | null>(null)
+  const applyTargetOpportunityId = ref<string | null>(null)
   const isLoading = ref(false)
   const demoModalOpen = ref(false)
   const completedMilestones = ref<string[]>(['discover-0', 'prepare-0'])
   const toast = ref<ToastNotice | null>(null)
+
+  watch(
+    applications,
+    (next) => {
+      if (typeof window === 'undefined') return
+      try {
+        window.localStorage.setItem(APPLICATIONS_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // Ignore storage quota errors in restricted browsing modes
+      }
+    },
+    { deep: true },
+  )
+
+  function persistSavedCv(next: SavedCvDocument | null): void {
+    if (typeof window === 'undefined') return
+    try {
+      if (!next) {
+        window.localStorage.removeItem(SAVED_CV_STORAGE_KEY)
+        return
+      }
+      window.localStorage.setItem(SAVED_CV_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      if (next) {
+        try {
+          const withoutDataUrl: SavedCvDocument = { ...next, dataUrl: undefined }
+          window.localStorage.setItem(SAVED_CV_STORAGE_KEY, JSON.stringify(withoutDataUrl))
+        } catch {
+          // Ignore storage quota errors in restricted browsing modes
+        }
+      }
+    }
+  }
 
   const filters = ref<OpportunityFilterState>({
     query: '',
@@ -101,7 +192,23 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     )
   })
 
+  const applyTargetOpportunity = computed<Opportunity | null>(() => {
+    if (!applyTargetOpportunityId.value) return null
+    return opportunities.value.find((item) => item.id === applyTargetOpportunityId.value) ?? null
+  })
+
+  const applyTargetCompany = computed<CompanySummary | null>(() => {
+    if (!applyTargetOpportunity.value) return null
+    return (
+      companies.value.find((company) => company.id === applyTargetOpportunity.value?.companyId) ??
+      null
+    )
+  })
+
   const savedCount = computed(() => savedIds.value.length)
+  const activeApplicationCount = computed(
+    () => applications.value.filter((app) => app.status !== 'withdrawn').length,
+  )
 
   let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -159,6 +266,140 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     selectedOpportunityId.value = null
   }
 
+  function openApplyModal(id: string): void {
+    selectedOpportunityId.value = null
+    applyTargetOpportunityId.value = id
+  }
+
+  function closeApplyModal(): void {
+    applyTargetOpportunityId.value = null
+  }
+
+  function getActiveApplication(opportunityId: string): JobApplication | null {
+    return (
+      applications.value.find(
+        (app) => app.opportunityId === opportunityId && app.status !== 'withdrawn',
+      ) ?? null
+    )
+  }
+
+  function hasApplied(opportunityId: string): boolean {
+    return hasActiveApplication(applications.value, opportunityId)
+  }
+
+  function submitApplication(input: ApplicationSubmissionInput): JobApplication {
+    const record = createJobApplicationRecord(input, applications.value)
+    applications.value = [record, ...applications.value]
+    if (!completedMilestones.value.includes('apply-0')) {
+      completedMilestones.value = [...completedMilestones.value, 'apply-0']
+    }
+    const role = opportunities.value.find((item) => item.id === input.opportunityId)
+    showToast(
+      role
+        ? `Preview application submitted for "${role.title}"`
+        : 'Preview application submitted',
+      'emerald',
+    )
+    return record
+  }
+
+  function advancePreviewStage(applicationId: string): void {
+    const target = applications.value.find((item) => item.id === applicationId)
+    if (!target) return
+    if (target.status === 'submitted') {
+      applications.value = applications.value.map((item) =>
+        item.id === applicationId
+          ? transitionApplicationStatus(
+              item,
+              'in_review',
+              'Simulated employer review started in Phase 1 preview.',
+            )
+          : item,
+      )
+      showToast('Preview status moved to In Review', 'indigo')
+      return
+    }
+    if (target.status === 'in_review') {
+      applications.value = applications.value.map((item) =>
+        item.id === applicationId
+          ? transitionApplicationStatus(
+              item,
+              'interview',
+              'Simulated interview shortlist milestone reached in preview.',
+            )
+          : item,
+      )
+      showToast('Preview status moved to Interview stage', 'emerald')
+    }
+  }
+
+  function setSavedCv(
+    input: {
+      originalName: string
+      mimeType: string
+      sizeBytes: number
+      dataUrl?: string
+      sessionUrl?: string
+      isSample?: boolean
+    },
+  ): SavedCvDocument {
+    if (savedCv.value && sessionCvUrls.value[savedCv.value.id] && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(sessionCvUrls.value[savedCv.value.id])
+    }
+    const record = buildSavedCvRecord(
+      {
+        originalName: input.originalName,
+        mimeType: input.mimeType,
+        sizeBytes: input.sizeBytes,
+      },
+      {
+        dataUrl: input.dataUrl,
+        isSample: input.isSample,
+      },
+    )
+    if (input.sessionUrl) {
+      sessionCvUrls.value = {
+        ...sessionCvUrls.value,
+        [record.id]: input.sessionUrl,
+      }
+    }
+    savedCv.value = record
+    persistSavedCv(record)
+    showToast(`Saved "${record.originalName}" to My CV`, 'emerald')
+    return record
+  }
+
+  function clearSavedCv(): void {
+    if (savedCv.value && sessionCvUrls.value[savedCv.value.id] && typeof URL !== 'undefined') {
+      URL.revokeObjectURL(sessionCvUrls.value[savedCv.value.id])
+      const rest = { ...sessionCvUrls.value }
+      delete rest[savedCv.value.id]
+      sessionCvUrls.value = rest
+    }
+    savedCv.value = null
+    persistSavedCv(null)
+    showToast('Removed CV from My CV', 'indigo')
+  }
+
+  function getSavedCvSessionUrl(id: string): string | undefined {
+    return sessionCvUrls.value[id]
+  }
+
+  function withdrawApplication(applicationId: string): void {
+    const target = applications.value.find((item) => item.id === applicationId)
+    if (!target || target.status === 'withdrawn') return
+    applications.value = applications.value.map((item) =>
+      item.id === applicationId
+        ? transitionApplicationStatus(
+            item,
+            'withdrawn',
+            'Application withdrawn by candidate in preview workspace.',
+          )
+        : item,
+    )
+    showToast('Preview application withdrawn', 'indigo')
+  }
+
   function openDemoModal(): void {
     demoModalOpen.value = true
   }
@@ -214,9 +455,15 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     companies,
     savedIds,
     savedCount,
+    savedCv,
+    applications,
+    activeApplicationCount,
     selectedOpportunityId,
     selectedOpportunity,
     selectedCompany,
+    applyTargetOpportunityId,
+    applyTargetOpportunity,
+    applyTargetCompany,
     isLoading,
     demoModalOpen,
     completedMilestones,
@@ -230,6 +477,16 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     toggleMilestone,
     openOpportunity,
     closeOpportunity,
+    openApplyModal,
+    closeApplyModal,
+    getActiveApplication,
+    hasApplied,
+    submitApplication,
+    advancePreviewStage,
+    withdrawApplication,
+    setSavedCv,
+    clearSavedCv,
+    getSavedCvSessionUrl,
     openDemoModal,
     closeDemoModal,
     showToast,

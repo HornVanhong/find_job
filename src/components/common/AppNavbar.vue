@@ -4,8 +4,10 @@ import { useRoute } from 'vue-router'
 import {
   ArrowRight,
   Bookmark,
+  Briefcase,
   ChevronDown,
   Compass,
+  FileText,
   Menu,
   ShieldCheck,
   UserRound,
@@ -21,8 +23,9 @@ const workspaceContainerRef = ref<HTMLElement | null>(null)
 
 const navItems = [
   { label: 'Opportunities', to: '/jobs', matchPath: '/jobs' },
+  { label: 'Applications', to: '/applications', matchPath: '/applications' },
+  { label: 'My CV', to: '/cv', matchPath: '/cv' },
   { label: 'Career Journey', to: '/journey', matchPath: '/journey' },
-  { label: 'Students & Graduates', to: '/#students', matchPath: '' },
   { label: 'Employer Trust', to: '/#trust', matchPath: '' },
 ] as const
 
@@ -151,11 +154,42 @@ onUnmounted(() => {
                 </span>
               </div>
               <p class="mt-1 text-[11px] leading-4 text-slate-400">
-                Public discovery mode active. Candidate accounts and CV uploads launch in Phase 2.
+                Preview mode active. Uploaded CVs and draft applications stay in your local browser.
               </p>
             </div>
 
             <div class="mt-2 space-y-1">
+              <RouterLink
+                to="/cv"
+                role="menuitem"
+                class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/8 hover:text-violet-300"
+                @click="workspaceMenuOpen = false"
+              >
+                <span class="flex items-center gap-2">
+                  <FileText class="size-3.5 text-violet-400" />
+                  My CV
+                </span>
+                <span
+                  class="text-[11px] font-semibold"
+                  :class="store.savedCv ? 'text-emerald-400' : 'text-slate-400'"
+                >
+                  {{ store.savedCv ? 'Uploaded' : 'Upload' }}
+                </span>
+              </RouterLink>
+
+              <RouterLink
+                to="/applications"
+                role="menuitem"
+                class="flex items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/8 hover:text-violet-300"
+                @click="workspaceMenuOpen = false"
+              >
+                <span class="flex items-center gap-2">
+                  <Briefcase class="size-3.5 text-emerald-400" />
+                  My Applications
+                </span>
+                <span class="font-semibold tabular-nums">{{ store.activeApplicationCount }}</span>
+              </RouterLink>
+
               <RouterLink
                 to="/jobs?saved=1"
                 role="menuitem"
@@ -240,6 +274,24 @@ onUnmounted(() => {
           <span class="font-semibold text-white">Guest Explorer Mode</span>
           <span class="font-semibold text-violet-300">Phase 1 Preview</span>
         </div>
+
+        <RouterLink
+          to="/cv"
+          class="button button--outline button--full-width border-white/15 bg-white/5 text-sm text-slate-200"
+          @click="closeMenus"
+        >
+          <FileText class="size-4 text-violet-400" />
+          My CV ({{ store.savedCv ? 'Ready' : 'Upload' }})
+        </RouterLink>
+
+        <RouterLink
+          to="/applications"
+          class="button button--outline button--full-width border-white/15 bg-white/5 text-sm text-slate-200"
+          @click="closeMenus"
+        >
+          <Briefcase class="size-4 text-emerald-400" />
+          My applications ({{ store.activeApplicationCount }})
+        </RouterLink>
 
         <RouterLink
           to="/jobs?saved=1"

@@ -6,6 +6,7 @@ import {
   Bookmark,
   ChevronDown,
   Compass,
+  FileText,
   Info,
   Layers,
   LayoutGrid,
@@ -14,6 +15,7 @@ import {
   RotateCcw,
   Rows3,
   Search,
+  Send,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -290,6 +292,13 @@ onUnmounted(() => {
 
           <div class="flex shrink-0 items-center gap-2">
             <RouterLink
+              to="/applications"
+              class="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/10 hover:text-white"
+            >
+              <Send class="size-3 text-emerald-400" />
+              <span>Applications ({{ store.activeApplicationCount }})</span>
+            </RouterLink>
+            <RouterLink
               to="/journey"
               class="rounded-lg px-2.5 py-1 text-xs font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/10 hover:text-white"
             >
@@ -351,12 +360,41 @@ onUnmounted(() => {
                     </span>
                   </div>
                   <p class="mt-1 text-[11px] leading-4 text-slate-400">
-                    Public discovery mode active. Candidate accounts and CV uploads arrive in Phase
-                    2.
+                    Preview mode active. Uploaded CVs and draft applications stay in your local
+                    browser.
                   </p>
                 </div>
 
                 <div class="mt-2 space-y-1">
+                  <RouterLink
+                    to="/cv"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                    @click="workspaceMenuOpen = false"
+                  >
+                    <span class="flex items-center gap-2">
+                      <FileText class="size-3.5 text-violet-400" />
+                      My CV
+                    </span>
+                    <span
+                      class="text-[11px] font-semibold"
+                      :class="store.savedCv ? 'text-emerald-400' : 'text-slate-400'"
+                    >
+                      {{ store.savedCv ? 'Ready' : 'Upload' }}
+                    </span>
+                  </RouterLink>
+                  <RouterLink
+                    to="/applications"
+                    role="menuitem"
+                    class="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-white/10"
+                    @click="workspaceMenuOpen = false"
+                  >
+                    <span class="flex items-center gap-2">
+                      <Send class="size-3.5 text-emerald-400" />
+                      My Applications
+                    </span>
+                    <span class="font-semibold tabular-nums">{{ store.activeApplicationCount }}</span>
+                  </RouterLink>
                   <button
                     type="button"
                     role="menuitem"
@@ -445,9 +483,9 @@ onUnmounted(() => {
               class="mui-paper mt-7 rounded-2xl border border-white/12 bg-[#10101c]/95 p-3.5 backdrop-blur-md"
             >
               <div
-                class="grid gap-2.5 md:grid-cols-2 xl:grid-cols-[minmax(210px,1.65fr)_146px_118px_132px_166px_auto] xl:items-center"
+                class="grid gap-3 md:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-[minmax(220px,1.6fr)_165px_145px_165px_180px_auto] 2xl:items-center"
               >
-                <label class="mui-field h-11 min-w-0 gap-2 px-3">
+                <label class="mui-field h-11 min-w-0 gap-2 px-3 md:col-span-2 lg:col-span-3 2xl:col-span-1">
                   <span class="mui-field-label">Search keyword</span>
                   <Search class="size-4 shrink-0 text-slate-400" />
                   <input
@@ -480,7 +518,7 @@ onUnmounted(() => {
                   <MapPin class="size-3.5 shrink-0 text-slate-400" />
                   <select
                     :value="store.filters.location"
-                    class="w-full min-w-0 bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
+                    class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
                     @change="
                       store.setFilters({ location: ($event.target as HTMLSelectElement).value })
                     "
@@ -496,7 +534,7 @@ onUnmounted(() => {
                   <Layers class="size-3.5 shrink-0 text-slate-400" />
                   <select
                     :value="store.filters.type"
-                    class="w-full min-w-0 bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
+                    class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
                     @change="
                       store.setFilters({
                         type: ($event.target as HTMLSelectElement).value as 'All' | OpportunityType,
@@ -514,7 +552,7 @@ onUnmounted(() => {
                   <SlidersHorizontal class="size-3.5 shrink-0 text-slate-400" />
                   <select
                     :value="store.filters.level"
-                    class="w-full min-w-0 bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
+                    class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
                     @change="
                       store.setFilters({
                         level: ($event.target as HTMLSelectElement).value as
@@ -534,7 +572,7 @@ onUnmounted(() => {
                   <ArrowUpDown class="size-3.5 shrink-0 text-slate-400" />
                   <select
                     :value="store.filters.sortBy"
-                    class="w-full min-w-0 bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
+                    class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-100 outline-none [&>option]:bg-[#121220] [&>option]:text-slate-100"
                     @change="
                       store.setFilters({
                         sortBy: ($event.target as HTMLSelectElement).value as OpportunitySort,
@@ -550,7 +588,7 @@ onUnmounted(() => {
                 <button
                   v-ripple
                   type="button"
-                  class="button h-11 w-full !rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap"
+                  class="button h-11 w-full !rounded-xl px-3.5 text-xs font-semibold whitespace-nowrap md:col-span-2 lg:col-span-4 2xl:col-span-1"
                   :class="
                     store.filters.onlySaved
                       ? 'button--primary shadow-[0_6px_18px_rgba(115,75,255,0.4)]'

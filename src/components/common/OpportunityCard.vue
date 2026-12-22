@@ -6,10 +6,12 @@ import {
   CheckCircle2,
   Clock,
   MapPin,
+  Send,
   ShieldCheck,
   Sparkles,
 } from 'lucide-vue-next'
 import SpotlightCard from '@/components/aceternity/SpotlightCard.vue'
+import { useOpportunityStore } from '@/stores/opportunities'
 import type { Opportunity } from '@/types/opportunity'
 
 interface Props {
@@ -20,6 +22,9 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   saved: false,
 })
+
+const store = useOpportunityStore()
+const isApplied = computed(() => store.hasApplied(props.opportunity.id))
 
 const emit = defineEmits<{
   (e: 'select', id: string): void
@@ -229,21 +234,42 @@ const extraSkillsCount = computed(() =>
     </div>
 
     <!-- Footer Action Bar -->
-    <div class="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3.5">
+    <div class="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 pt-3.5">
       <span class="inline-flex min-w-0 items-center gap-1.5 truncate text-[11px] font-medium text-slate-400">
         <Clock class="size-3.5 shrink-0 text-slate-500" />
         <span class="truncate">{{ props.opportunity.deadline }}</span>
       </span>
 
-      <button
-        v-ripple
-        type="button"
-        class="button button--primary button--sm shrink-0 !rounded-xl px-3.5 shadow-md shadow-[#734bff]/25"
-        @click="emit('select', props.opportunity.id)"
-      >
-        <span>Inspect Role</span>
-        <ArrowRight class="size-3.5 transition-transform group-hover:translate-x-0.5" />
-      </button>
+      <div class="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          class="button button--outline button--sm !rounded-xl border-white/15 bg-white/5 px-3 text-xs text-slate-200 hover:bg-white/10"
+          @click="emit('select', props.opportunity.id)"
+        >
+          Details
+        </button>
+
+        <RouterLink
+          v-if="isApplied"
+          to="/applications"
+          class="button button--sm !rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25"
+        >
+          <CheckCircle2 class="size-3.5" />
+          <span>Applied</span>
+        </RouterLink>
+
+        <button
+          v-else
+          v-ripple
+          type="button"
+          class="button button--primary button--sm !rounded-xl px-3.5 shadow-md shadow-[#734bff]/25"
+          @click="store.openApplyModal(props.opportunity.id)"
+        >
+          <Send class="size-3.5" />
+          <span>Apply Now</span>
+          <ArrowRight class="size-3.5 transition-transform group-hover:translate-x-0.5" />
+        </button>
+      </div>
     </div>
   </SpotlightCard>
 </template>

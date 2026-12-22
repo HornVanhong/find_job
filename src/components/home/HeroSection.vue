@@ -314,9 +314,9 @@ function searchByTerm(term: string): void {
         @submit.prevent="handleSearch"
       >
         <div
-          class="grid gap-3 lg:grid-cols-[1.5fr_165px_138px_150px_auto_auto] lg:items-center"
+          class="grid gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(220px,1.5fr)_172px_145px_165px_auto_auto] xl:items-center"
         >
-          <label class="mui-field h-11 min-w-0 gap-2.5 px-3">
+          <label class="mui-field h-11 min-w-0 gap-2.5 px-3 md:col-span-2 lg:col-span-4 xl:col-span-1">
             <span class="mui-field-label">Role, skill, or keyword</span>
             <Search class="size-4 shrink-0 text-slate-400" />
             <input
@@ -332,7 +332,7 @@ function searchByTerm(term: string): void {
             <MapPin class="size-4 shrink-0 text-slate-400" />
             <select
               v-model="selectedLocation"
-              class="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-200 outline-none sm:text-sm"
+              class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-200 outline-none sm:text-sm"
             >
               <option v-for="loc in CAMBODIA_LOCATIONS" :key="loc" :value="loc" class="bg-[#11111d] text-white">
                 {{ loc }}
@@ -345,7 +345,7 @@ function searchByTerm(term: string): void {
             <Layers class="size-4 shrink-0 text-slate-400" />
             <select
               v-model="selectedType"
-              class="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-200 outline-none sm:text-sm"
+              class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-200 outline-none sm:text-sm"
             >
               <option v-for="option in typeOptions" :key="option" :value="option" class="bg-[#11111d] text-white">
                 {{ option === 'All' ? 'All types' : option }}
@@ -358,7 +358,7 @@ function searchByTerm(term: string): void {
             <SlidersHorizontal class="size-4 shrink-0 text-slate-400" />
             <select
               v-model="selectedLevel"
-              class="w-full min-w-0 bg-transparent text-xs font-semibold text-slate-200 outline-none sm:text-sm"
+              class="w-full min-w-0 cursor-pointer bg-transparent text-xs font-semibold whitespace-nowrap text-slate-200 outline-none sm:text-sm"
             >
               <option v-for="level in levelOptions" :key="level" :value="level" class="bg-[#11111d] text-white">
                 {{ level === 'All' ? 'All levels' : level }}
