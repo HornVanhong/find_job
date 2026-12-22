@@ -100,6 +100,12 @@ class FullStackApiIntegrationTests {
         admin.setUpdatedAt(Instant.now());
         userRepository.save(admin);
 
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .header("Origin", "http://localhost:5174")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + adminEmail + "\",\"password\":\"WrongPassword123!\"}"))
+                .andExpect(status().isUnauthorized());
+
         Cookie adminCookie = loginAndExtractCookie(adminEmail, "AdminPass123!");
 
         // 2. Register Employer & Candidate accounts
@@ -121,6 +127,7 @@ class FullStackApiIntegrationTests {
                 .andExpect(jsonPath("$.role").value("CANDIDATE"))
                 .andReturn();
         Cookie candCookie = candReg.getResponse().getCookie("nextstep_session");
+        String candUserId = String.valueOf(parseJson(candReg.getResponse().getContentAsString()).get("id"));
 
         // Role boundary checks
         mockMvc.perform(get("/api/v1/employer/opportunities").cookie(candCookie))
@@ -294,6 +301,42 @@ class FullStackApiIntegrationTests {
                 .andExpect(jsonPath("$.logoUrl").doesNotExist());
         mockMvc.perform(get("/api/v1/companies/" + companyId + "/logo"))
                 .andExpect(status().isNotFound());
+
+        // 12. Admin moderates jobs & users (cannot self-suspend; suspending user invalidates active session)
+        mockMvc.perform(patch("/api/v1/admin/opportunities/" + newJobId + "/featured")
+                        .cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"featured\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.featured").value(true));
+
+        mockMvc.perform(get("/api/v1/admin/users").cookie(adminCookie))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.id=='" + candUserId + "')].passwordHash").doesNotExist());
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + admin.getId() + "/status")
+                        .cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SUSPENDED\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CANNOT_SUSPEND_SELF"));
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + candUserId + "/status")
+                        .cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"SUSPENDED\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(get("/api/v1/candidate/applications").cookie(candCookie))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(patch("/api/v1/admin/users/" + candUserId + "/status")
+                        .cookie(adminCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
 
     private Cookie loginAndExtractCookie(String email, String password) throws Exception {

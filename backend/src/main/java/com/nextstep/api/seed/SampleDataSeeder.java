@@ -69,7 +69,15 @@ public class SampleDataSeeder implements ApplicationRunner {
             return;
         }
         String normalized = devAdminEmail.trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmailIgnoreCase(normalized)) {
+        var existingOpt = userRepository.findByEmailIgnoreCase(normalized);
+        if (existingOpt.isPresent()) {
+            UserEntity existing = existingOpt.get();
+            if (existing.getRole() == UserRole.ADMIN
+                    && !passwordEncoder.matches(devAdminPassword, existing.getPasswordHash())) {
+                existing.setPasswordHash(passwordEncoder.encode(devAdminPassword));
+                existing.setUpdatedAt(Instant.now());
+                userRepository.save(existing);
+            }
             return;
         }
         Instant now = Instant.now();

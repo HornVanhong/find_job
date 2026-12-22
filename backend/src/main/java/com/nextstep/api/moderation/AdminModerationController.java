@@ -1,13 +1,19 @@
 package com.nextstep.api.moderation;
 
 import com.nextstep.api.application.ApplicationRepository;
+import com.nextstep.api.candidate.CandidateProfileEntity;
+import com.nextstep.api.candidate.CandidateProfileRepository;
 import com.nextstep.api.common.ApiException;
 import com.nextstep.api.common.StringListCodec;
 import com.nextstep.api.company.CompanyController;
 import com.nextstep.api.company.CompanyEntity;
 import com.nextstep.api.company.CompanyRepository;
 import com.nextstep.api.company.VerificationStatus;
+import com.nextstep.api.identity.CurrentUserHelper;
+import com.nextstep.api.identity.UserEntity;
 import com.nextstep.api.identity.UserRepository;
+import com.nextstep.api.identity.UserRole;
+import com.nextstep.api.identity.UserStatus;
 import com.nextstep.api.opportunity.OpportunityDto;
 import com.nextstep.api.opportunity.OpportunityEntity;
 import com.nextstep.api.opportunity.OpportunityRepository;
@@ -25,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -35,6 +42,7 @@ import java.util.stream.Collectors;
 public class AdminModerationController {
 
     private final UserRepository userRepository;
+    private final CandidateProfileRepository candidateProfileRepository;
     private final CompanyRepository companyRepository;
     private final OpportunityRepository opportunityRepository;
     private final ApplicationRepository applicationRepository;
@@ -42,12 +50,14 @@ public class AdminModerationController {
 
     public AdminModerationController(
             UserRepository userRepository,
+            CandidateProfileRepository candidateProfileRepository,
             CompanyRepository companyRepository,
             OpportunityRepository opportunityRepository,
             ApplicationRepository applicationRepository,
             ReportRepository reportRepository
     ) {
         this.userRepository = userRepository;
+        this.candidateProfileRepository = candidateProfileRepository;
         this.companyRepository = companyRepository;
         this.opportunityRepository = opportunityRepository;
         this.applicationRepository = applicationRepository;
@@ -71,6 +81,24 @@ public class AdminModerationController {
     }
 
     public record UpdateOpportunityModerationRequest(@NotNull OpportunityStatus status) {
+    }
+
+    public record UpdateOpportunityFeaturedRequest(boolean featured) {
+    }
+
+    public record UpdateUserStatusRequest(@NotNull UserStatus status) {
+    }
+
+    public record AdminUserResponse(
+            String id,
+            String email,
+            UserRole role,
+            UserStatus status,
+            String displayName,
+            String companyId,
+            String companyName,
+            Instant createdAt
+    ) {
     }
 
     public record ResolveReportRequest(
@@ -115,8 +143,72 @@ public class AdminModerationController {
                     "Business registration reviewed by admin",
                     "Official employer contact verified"
             )));
+        } else if (request.verificationStatus() == VerificationStatus.REJECTED) {
+            company.setVerificationChecksText(StringListCodec.encode(List.of(
+                    "Verification declined by admin moderation"
+            )));
         }
         return CompanyController.toResponse(companyRepository.save(company));
+    }
+
+    @GetMapping("/users")
+    public List<AdminUserResponse> listAllUsers() {
+        Map<String, CandidateProfileEntity> profilesByUserId = candidateProfileRepository.findAll().stream()
+                .collect(Collectors.toMap(CandidateProfileEntity::getUserId, Function.identity(), (a, b) -> a));
+        Map<String, CompanyEntity> companiesByOwnerId = companyRepository.findAll().stream()
+                .filter(company -> company.getOwnerUserId() != null)
+                .collect(Collectors.toMap(CompanyEntity::getOwnerUserId, Function.identity(), (a, b) -> a));
+
+        return userRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(user -> toAdminUserResponse(user, profilesByUserId.get(user.getId()), companiesByOwnerId.get(user.getId())))
+                .toList();
+    }
+
+    @PatchMapping("/users/{id}/status")
+    @Transactional
+    public AdminUserResponse updateUserStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateUserStatusRequest request
+    ) {
+        var currentAdmin = CurrentUserHelper.requireCurrentUser();
+        if (currentAdmin.id().equals(id) && request.status() == UserStatus.SUSPENDED) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "CANNOT_SUSPEND_SELF", "You cannot suspend your own administrator account.");
+        }
+        UserEntity user = userRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+        user.setStatus(request.status());
+        user.setUpdatedAt(Instant.now());
+        UserEntity saved = userRepository.save(user);
+
+        CandidateProfileEntity profile = candidateProfileRepository.findById(saved.getId()).orElse(null);
+        CompanyEntity company = companyRepository.findByOwnerUserId(saved.getId()).orElse(null);
+        return toAdminUserResponse(saved, profile, company);
+    }
+
+    private static AdminUserResponse toAdminUserResponse(
+            UserEntity user,
+            CandidateProfileEntity profile,
+            CompanyEntity company
+    ) {
+        String displayName = user.getEmail().split("@")[0];
+        if (user.getRole() == UserRole.ADMIN) {
+            displayName = "Platform Moderator";
+        } else if (user.getRole() == UserRole.CANDIDATE && profile != null && profile.getFullName() != null) {
+            displayName = profile.getFullName();
+        } else if (user.getRole() == UserRole.EMPLOYER && company != null && company.getName() != null) {
+            displayName = company.getName();
+        }
+        return new AdminUserResponse(
+                user.getId(),
+                user.getEmail(),
+                user.getRole(),
+                user.getStatus(),
+                displayName,
+                company != null ? company.getId() : null,
+                company != null ? company.getName() : null,
+                user.getCreatedAt()
+        );
     }
 
     @GetMapping("/opportunities")
@@ -145,6 +237,20 @@ public class AdminModerationController {
             company.setOpenRolesCount((int) count);
             companyRepository.save(company);
         }
+        return OpportunityDto.from(saved, company);
+    }
+
+    @PatchMapping("/opportunities/{id}/featured")
+    @Transactional
+    public OpportunityDto toggleFeatured(
+            @PathVariable String id,
+            @RequestBody UpdateOpportunityFeaturedRequest request
+    ) {
+        OpportunityEntity opp = opportunityRepository.findById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OPPORTUNITY_NOT_FOUND", "Opportunity not found."));
+        opp.setFeatured(request.featured());
+        OpportunityEntity saved = opportunityRepository.save(opp);
+        CompanyEntity company = companyRepository.findById(saved.getCompanyId()).orElse(null);
         return OpportunityDto.from(saved, company);
     }
 

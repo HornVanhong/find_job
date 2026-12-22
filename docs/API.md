@@ -34,6 +34,7 @@ All endpoints return JSON (except document file streams) and use standard error 
 
 ## Admin (`ROLE_ADMIN`)
 - `GET /api/v1/admin/metrics` — Platform activity counts.
-- `GET /api/v1/admin/companies` & `PATCH /api/v1/admin/companies/{id}/verification` — Verify/reject employer companies.
-- `GET /api/v1/admin/opportunities` & `PATCH /api/v1/admin/opportunities/{id}/status` — Moderate job statuses.
+- `GET /api/v1/admin/users` & `PATCH /api/v1/admin/users/{id}/status` — List users and suspend/activate accounts.
+- `GET /api/v1/admin/companies` & `PATCH /api/v1/admin/companies/{id}/verification` — Verify/reject employer companies with audit checks.
+- `GET /api/v1/admin/opportunities`, `PATCH /api/v1/admin/opportunities/{id}/status`, & `PATCH /api/v1/admin/opportunities/{id}/featured` — Moderate job statuses and featured visibility.
 - `GET /api/v1/admin/reports` & `PATCH /api/v1/admin/reports/{id}` — Resolve/dismiss candidate reports.
