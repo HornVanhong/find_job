@@ -60,9 +60,11 @@ const emit = defineEmits<{
                 </span>
                 <BaseBadge v-if="props.opportunity.companyVerified" tone="emerald">
                   <ShieldCheck class="size-3" />
-                  Verified sample
+                  {{ props.opportunity.isSample ? 'Verified sample' : 'Verified employer' }}
                 </BaseBadge>
-                <BaseBadge tone="amber">Illustrative preview</BaseBadge>
+                <BaseBadge v-if="props.opportunity.isSample" tone="amber">
+                  Illustrative preview
+                </BaseBadge>
               </div>
               <h2 class="mt-1.5 text-xl font-bold tracking-tight text-white">
                 {{ props.opportunity.title }}
@@ -121,7 +123,10 @@ const emit = defineEmits<{
 
       <!-- Inspector Body -->
       <div class="space-y-6 p-6">
-        <div class="alert alert--accent border border-violet-500/25 bg-violet-500/10 py-2.5">
+        <div
+          v-if="props.opportunity.isSample"
+          class="alert alert--accent border border-violet-500/25 bg-violet-500/10 py-2.5"
+        >
           <span class="alert__indicator text-violet-400">
             <Info class="size-4" />
           </span>
@@ -130,6 +135,38 @@ const emit = defineEmits<{
             role criteria and verified employer model. Use <strong>Apply for role</strong> below to
             test CV attachment and application tracking.
           </p>
+        </div>
+
+        <div
+          v-if="props.opportunity.telegramUrl || props.opportunity.mapUrl"
+          class="rounded-xl border border-sky-500/25 bg-sky-500/8 p-4"
+        >
+          <p class="text-xs font-bold text-white">Direct Contact &amp; Interview Location</p>
+          <p class="mt-1 text-xs text-slate-300">
+            Connect directly with the hiring team or open the interview venue pin in Google Maps.
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <a
+              v-if="props.opportunity.telegramUrl"
+              :href="props.opportunity.telegramUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button button--outline button--sm border-sky-400/40 bg-sky-500/15 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+            >
+              <MessageCircle class="size-3.5 text-sky-300" />
+              <span>Contact on Telegram</span>
+            </a>
+            <a
+              v-if="props.opportunity.mapUrl"
+              :href="props.opportunity.mapUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button button--outline button--sm border-emerald-400/40 bg-emerald-500/15 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+            >
+              <MapPin class="size-3.5 text-emerald-300" />
+              <span>Interview Location Map</span>
+            </a>
+          </div>
         </div>
 
         <div>

@@ -65,8 +65,10 @@ const emit = defineEmits<{
                 <ShieldCheck class="size-3 text-emerald-400" />
                 Verified
               </span>
-              <span class="text-slate-600">·</span>
-              <span class="text-[11px] font-medium text-amber-300">Sample</span>
+              <template v-if="props.opportunity.isSample">
+                <span class="text-slate-600">·</span>
+                <span class="text-[11px] font-medium text-amber-300">Sample</span>
+              </template>
             </div>
 
             <h3

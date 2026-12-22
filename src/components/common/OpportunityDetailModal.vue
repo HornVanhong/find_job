@@ -107,10 +107,12 @@ onUnmounted(() => {
             />
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <BaseBadge tone="amber">Illustrative sample listing</BaseBadge>
+                <BaseBadge v-if="props.opportunity.isSample" tone="amber">
+                  Illustrative sample listing
+                </BaseBadge>
                 <BaseBadge v-if="props.opportunity.companyVerified" tone="emerald">
                   <ShieldCheck class="size-3" />
-                  Verified employer model
+                  {{ props.opportunity.isSample ? 'Verified employer model' : 'Verified employer' }}
                 </BaseBadge>
               </div>
               <h2
@@ -138,7 +140,10 @@ onUnmounted(() => {
         </div>
 
         <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-6">
-          <div class="alert alert--accent border border-violet-500/25 bg-violet-500/10">
+          <div
+            v-if="props.opportunity.isSample"
+            class="alert alert--accent border border-violet-500/25 bg-violet-500/10"
+          >
             <span class="alert__indicator text-violet-300">
               <Info class="size-4" />
             </span>
@@ -148,6 +153,38 @@ onUnmounted(() => {
               to test submitting your CV in Phase 1 preview mode.
             </p>
           </div>
+
+          <section
+            v-if="props.opportunity.telegramUrl || props.opportunity.mapUrl"
+            class="rounded-xl border border-sky-500/25 bg-sky-500/8 p-4"
+          >
+            <p class="text-xs font-bold text-white">Direct Contact &amp; Interview Location</p>
+            <p class="mt-1 text-xs text-slate-300">
+              Reach out to the hiring team directly or check the interview office location on Google Maps.
+            </p>
+            <div class="mt-3 flex flex-wrap gap-2.5">
+              <a
+                v-if="props.opportunity.telegramUrl"
+                :href="props.opportunity.telegramUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="button button--outline button--sm border-sky-400/40 bg-sky-500/15 text-xs font-semibold text-sky-200 hover:bg-sky-500/25"
+              >
+                <MessageCircle class="size-3.5 text-sky-300" />
+                <span>Message on Telegram</span>
+              </a>
+              <a
+                v-if="props.opportunity.mapUrl"
+                :href="props.opportunity.mapUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="button button--outline button--sm border-emerald-400/40 bg-emerald-500/15 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25"
+              >
+                <MapPin class="size-3.5 text-emerald-300" />
+                <span>Open Interview Google Maps</span>
+              </a>
+            </div>
+          </section>
 
           <div class="grid gap-3 rounded-xl border border-white/10 bg-[#0a0a13] p-4 sm:grid-cols-3">
             <div>
@@ -233,7 +270,10 @@ onUnmounted(() => {
           >
             <div class="flex items-center gap-2 text-sm font-semibold text-white">
               <Building2 class="size-4 text-slate-400" />
-              <span>{{ props.company.name }} (Sample employer)</span>
+              <span>
+                {{ props.company.name }}
+                <template v-if="props.opportunity.isSample">(Sample employer)</template>
+              </span>
             </div>
             <p class="mt-1.5 text-xs leading-5 text-slate-400">
               {{ props.company.description }}
