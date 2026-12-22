@@ -12,6 +12,7 @@ import {
   Info,
   Link2,
   MapPin,
+  MessageCircle,
   Send,
   ShieldCheck,
   Sparkles,
@@ -430,6 +431,16 @@ onUnmounted(() => {
                 <span>Track in My Applications</span>
                 <ArrowRight class="size-3.5" />
               </button>
+              <a
+                v-if="opportunity.telegramUrl"
+                :href="opportunity.telegramUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="button button--outline button--sm border-sky-500/35 bg-sky-500/12 text-sky-200 hover:bg-sky-500/20"
+              >
+                <MessageCircle class="size-3.5 text-sky-400" />
+                <span>Message on Telegram</span>
+              </a>
               <button
                 v-ripple
                 type="button"

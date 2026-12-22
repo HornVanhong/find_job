@@ -9,6 +9,7 @@ import {
   Clock,
   Info,
   MapPin,
+  MessageCircle,
   Send,
   ShieldCheck,
   Sparkles,
@@ -212,6 +213,17 @@ const emit = defineEmits<{
         </span>
 
         <div class="flex flex-wrap items-center gap-2">
+          <a
+            v-if="props.opportunity.telegramUrl"
+            :href="props.opportunity.telegramUrl"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="button button--outline button--sm border-sky-500/35 bg-sky-500/12 text-sky-200 hover:bg-sky-500/20"
+          >
+            <MessageCircle class="size-3.5 text-sky-400" />
+            <span>Contact on Telegram</span>
+          </a>
+
           <RouterLink
             v-if="isApplied"
             to="/applications"

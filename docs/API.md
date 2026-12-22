@@ -29,7 +29,7 @@ All endpoints return JSON (except document file streams) and use standard error 
 ## Employer (`ROLE_EMPLOYER`)
 - `GET /api/v1/employer/company` & `PUT /api/v1/employer/company` — Manage company profile & verification status.
 - `POST /api/v1/employer/company/logo` & `DELETE /api/v1/employer/company/logo` — Upload or remove company image/logo (`PNG`, `JPG`, `WebP`, max 2 MB, magic-byte validated).
-- `GET /api/v1/employer/opportunities`, `POST /api/v1/employer/opportunities`, `PATCH /api/v1/employer/opportunities/{id}`, `PATCH /api/v1/employer/opportunities/{id}/status` — Publish, edit, and close owned roles.
+- `GET /api/v1/employer/opportunities`, `POST /api/v1/employer/opportunities`, `PATCH /api/v1/employer/opportunities/{id}`, `PATCH /api/v1/employer/opportunities/{id}/status`, `DELETE /api/v1/employer/opportunities/{id}` — Publish, edit, close, and delete owned roles.
 - `GET /api/v1/employer/applications` & `PATCH /api/v1/employer/applications/{id}/status` — Review applicants & advance stages (`SUBMITTED`, `IN_REVIEW`, `INTERVIEW`, `HIRED`, `REJECTED`) with audit notes.
 
 ## Admin (`ROLE_ADMIN`)

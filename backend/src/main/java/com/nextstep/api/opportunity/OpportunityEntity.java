@@ -63,6 +63,9 @@ public class OpportunityEntity {
     @Column(nullable = false, length = 120)
     private String deadline;
 
+    @Column(name = "telegram_url", length = 255)
+    private String telegramUrl;
+
     @Column(name = "posted_label", nullable = false, length = 80)
     private String postedLabel;
 
@@ -201,6 +204,14 @@ public class OpportunityEntity {
 
     public void setDeadline(String deadline) {
         this.deadline = deadline;
+    }
+
+    public String getTelegramUrl() {
+        return telegramUrl;
+    }
+
+    public void setTelegramUrl(String telegramUrl) {
+        this.telegramUrl = telegramUrl;
     }
 
     public String getPostedLabel() {

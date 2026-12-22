@@ -169,7 +169,28 @@ class FullStackApiIntegrationTests {
         assertThat(logoDownloadRes.getResponse().getContentType()).isEqualTo("image/png");
         assertThat(logoDownloadRes.getResponse().getContentAsByteArray()).isEqualTo(validPngBytes);
 
-        // 4. Employer publishes new job
+        // 4. Reject non-Telegram URL, then Employer publishes new job with normalized Telegram link
+        mockMvc.perform(post("/api/v1/employer/opportunities")
+                        .cookie(empCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title":"Junior QA Engineer",
+                                  "summary":"Write automated Playwright and JUnit checks for Cambodia fintech platform.",
+                                  "type":"Full-time",
+                                  "experienceLevel":"Entry-level",
+                                  "location":"Phnom Penh",
+                                  "workMode":"Hybrid",
+                                  "salaryRange":"$450 – $650 / mo",
+                                  "salaryMin":450,
+                                  "salaryMax":650,
+                                  "deadline":"Open until filled",
+                                  "telegramUrl":"https://evil.example/fake"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_TELEGRAM_LINK"));
+
         MvcResult jobRes = mockMvc.perform(post("/api/v1/employer/opportunities")
                         .cookie(empCookie)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -185,6 +206,7 @@ class FullStackApiIntegrationTests {
                                   "salaryMin":450,
                                   "salaryMax":650,
                                   "deadline":"Open until filled",
+                                  "telegramUrl":"@angkor_hr",
                                   "responsibilities":["Build regression suite"],
                                   "requiredSkills":["Playwright","SQL"],
                                   "readinessChecklist":["1 QA project sample"]
@@ -193,6 +215,7 @@ class FullStackApiIntegrationTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.companyVerified").value(true))
                 .andExpect(jsonPath("$.companyLogoUrl").isNotEmpty())
+                .andExpect(jsonPath("$.telegramUrl").value("https://t.me/angkor_hr"))
                 .andReturn();
         String newJobId = String.valueOf(parseJson(jobRes.getResponse().getContentAsString()).get("id"));
 
@@ -337,6 +360,41 @@ class FullStackApiIntegrationTests {
                         .content("{\"status\":\"ACTIVE\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        // 13. Employer updates and deletes owned opportunity (Candidate blocked with 403)
+        mockMvc.perform(patch("/api/v1/employer/opportunities/" + newJobId)
+                        .cookie(empCookie)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title":"Senior QA Automation Engineer",
+                                  "summary":"Lead automated Playwright and JUnit checks for Cambodia fintech platform.",
+                                  "type":"Full-time",
+                                  "experienceLevel":"Mid-level",
+                                  "location":"Phnom Penh",
+                                  "workMode":"Remote",
+                                  "salaryRange":"$700 – $1000 / mo",
+                                  "salaryMin":700,
+                                  "salaryMax":1000,
+                                  "deadline":"Open until filled",
+                                  "telegramUrl":"https://t.me/angkor_qa_hr",
+                                  "responsibilities":["Build regression suite"],
+                                  "requiredSkills":["Playwright","Java 21"],
+                                  "readinessChecklist":["2 QA project samples"]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Senior QA Automation Engineer"))
+                .andExpect(jsonPath("$.telegramUrl").value("https://t.me/angkor_qa_hr"));
+
+        mockMvc.perform(delete("/api/v1/employer/opportunities/" + newJobId).cookie(candCookie))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/v1/employer/opportunities/" + newJobId).cookie(empCookie))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/v1/opportunities/" + newJobId))
+                .andExpect(status().isNotFound());
     }
 
     private Cookie loginAndExtractCookie(String email, String password) throws Exception {

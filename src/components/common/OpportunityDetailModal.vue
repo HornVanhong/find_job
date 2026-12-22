@@ -8,6 +8,7 @@ import {
   Flag,
   Info,
   MapPin,
+  MessageCircle,
   Send,
   ShieldCheck,
   X,
@@ -286,6 +287,17 @@ onUnmounted(() => {
               <Flag class="size-3.5" />
               <span>Report</span>
             </button>
+
+            <a
+              v-if="props.opportunity.telegramUrl"
+              :href="props.opportunity.telegramUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="button button--outline button--sm border-sky-500/35 bg-sky-500/12 text-sky-200 hover:bg-sky-500/20"
+            >
+              <MessageCircle class="size-3.5 text-sky-400" />
+              <span>Telegram HR</span>
+            </a>
           </div>
 
           <div class="flex flex-wrap items-center gap-2.5">

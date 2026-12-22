@@ -39,6 +39,7 @@ export interface Opportunity {
   salaryRange: string
   deadline: string
   postedLabel: string
+  telegramUrl?: string | null
   summary: string
   responsibilities: string[]
   requiredSkills: string[]

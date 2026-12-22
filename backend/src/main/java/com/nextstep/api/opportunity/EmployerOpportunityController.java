@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,9 +21,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/v1/employer/opportunities")
@@ -50,6 +54,7 @@ public class EmployerOpportunityController {
             @Min(0) int salaryMin,
             @Min(0) int salaryMax,
             @NotBlank String deadline,
+            @Size(max = 255) String telegramUrl,
             List<String> responsibilities,
             List<String> requiredSkills,
             List<String> readinessChecklist,
@@ -122,6 +127,17 @@ public class EmployerOpportunityController {
         return OpportunityDto.from(saved, company);
     }
 
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void deleteOpportunity(@PathVariable String id) {
+        CompanyEntity company = requireOwnedCompany();
+        OpportunityEntity entity = requireOwnedOpportunity(id, company);
+        opportunityRepository.delete(entity);
+        opportunityRepository.flush();
+        syncOpenRolesCount(company);
+    }
+
     private CompanyEntity requireOwnedCompany() {
         var user = CurrentUserHelper.requireCurrentUser();
         return companyRepository.findByOwnerUserId(user.id())
@@ -152,9 +168,67 @@ public class EmployerOpportunityController {
         entity.setSalaryMin(req.salaryMin());
         entity.setSalaryMax(Math.max(req.salaryMin(), req.salaryMax()));
         entity.setDeadline(req.deadline().trim());
+        entity.setTelegramUrl(normalizeTelegramUrl(req.telegramUrl()));
         entity.setResponsibilitiesText(StringListCodec.encode(req.responsibilities()));
         entity.setRequiredSkillsText(StringListCodec.encode(req.requiredSkills()));
         entity.setReadinessChecklistText(StringListCodec.encode(req.readinessChecklist()));
+    }
+
+    private static final Pattern TELEGRAM_HANDLE_PATTERN = Pattern.compile("^[A-Za-z0-9_+/]{3,64}(?:\\?[A-Za-z0-9_=&+-]+)?$");
+
+    private static String normalizeTelegramUrl(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.startsWith("@")) {
+            String handle = trimmed.substring(1);
+            if (!handle.matches("^[A-Za-z0-9_]{3,64}$")) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "INVALID_TELEGRAM_LINK",
+                        "Enter a valid Telegram link or username (e.g., https://t.me/your_hr or @your_hr)."
+                );
+            }
+            return "https://t.me/" + handle;
+        }
+
+        String candidate = trimmed;
+        if (!candidate.toLowerCase(Locale.ROOT).startsWith("http://")
+                && !candidate.toLowerCase(Locale.ROOT).startsWith("https://")) {
+            candidate = "https://" + candidate;
+        }
+
+        URI uri;
+        try {
+            uri = URI.create(candidate);
+        } catch (IllegalArgumentException ex) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_TELEGRAM_LINK",
+                    "Enter a valid Telegram link or username (e.g., https://t.me/your_hr or @your_hr)."
+            );
+        }
+
+        String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
+        boolean isTelegramHost = "t.me".equals(host)
+                || "www.t.me".equals(host)
+                || "telegram.me".equals(host)
+                || "www.telegram.me".equals(host);
+        String rawPath = uri.getRawPath() != null ? uri.getRawPath().replaceFirst("^/+", "") : "";
+        String pathWithQuery = uri.getRawQuery() != null && !uri.getRawQuery().isEmpty()
+                ? rawPath + "?" + uri.getRawQuery()
+                : rawPath;
+
+        if (!isTelegramHost || !TELEGRAM_HANDLE_PATTERN.matcher(pathWithQuery).matches()) {
+            throw new ApiException(
+                    HttpStatus.BAD_REQUEST,
+                    "INVALID_TELEGRAM_LINK",
+                    "Enter a valid Telegram link or username (e.g., https://t.me/your_hr or @your_hr)."
+            );
+        }
+
+        return "https://t.me/" + pathWithQuery;
     }
 
     private void syncOpenRolesCount(CompanyEntity company) {

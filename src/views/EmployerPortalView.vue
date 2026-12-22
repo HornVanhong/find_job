@@ -8,7 +8,9 @@ import {
   ExternalLink,
   FileText,
   ImagePlus,
+  Pencil,
   Plus,
+  Send,
   ShieldCheck,
   Trash2,
   Upload,
@@ -23,6 +25,7 @@ import { ApiClientError, apiRequest } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import { validateCompanyLogoFile } from '@/utils/companyImage'
+import { formatTelegramHandleLabel, normalizeTelegramLink } from '@/utils/telegramLink'
 
 interface CompanyProfile {
   id: string
@@ -41,13 +44,20 @@ interface CompanyProfile {
 interface EmployerOpportunity {
   id: string
   title: string
+  summary: string
   type: string
   experienceLevel: string
   location: string
   workMode: string
   salaryRange: string
+  salaryMin: number
+  salaryMax: number
   status: 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED'
   deadline: string
+  telegramUrl?: string | null
+  responsibilities: string[]
+  requiredSkills: string[]
+  readinessChecklist: string[]
 }
 
 interface EmployerApplication {
@@ -98,8 +108,10 @@ const displayedLogoUrl = computed(
   () => pendingLogoPreviewUrl.value || company.value?.logoUrl || null,
 )
 
-// Create job form
+// Create / Edit job form
 const showCreateJob = ref(false)
+const editingJobId = ref<string | null>(null)
+const confirmDeleteJobId = ref<string | null>(null)
 const jobTitle = ref('')
 const jobSummary = ref('')
 const jobType = ref('Full-time')
@@ -109,6 +121,7 @@ const jobWorkMode = ref('Hybrid')
 const jobSalaryMin = ref(400)
 const jobSalaryMax = ref(700)
 const jobDeadline = ref('Open until filled')
+const jobTelegramUrl = ref('')
 const jobSkills = ref('Vue 3, TypeScript, SQL')
 const jobResponsibilities = ref('Collaborate on product modules\nWrite tests and clean documentation')
 const jobReadiness = ref('1 portfolio or capstone project\nFamiliarity with Git workflows')
@@ -276,13 +289,78 @@ async function saveCompanyProfile(): Promise<void> {
   }
 }
 
-async function createJob(): Promise<void> {
+function resetJobForm(): void {
+  editingJobId.value = null
+  jobTitle.value = ''
+  jobSummary.value = ''
+  jobType.value = 'Full-time'
+  jobLevel.value = 'Entry-level'
+  jobLocation.value = 'Phnom Penh'
+  jobWorkMode.value = 'Hybrid'
+  jobSalaryMin.value = 400
+  jobSalaryMax.value = 700
+  jobDeadline.value = 'Open until filled'
+  jobTelegramUrl.value = ''
+  jobSkills.value = 'Vue 3, TypeScript, SQL'
+  jobResponsibilities.value = 'Collaborate on product modules\nWrite tests and clean documentation'
+  jobReadiness.value = '1 portfolio or capstone project\nFamiliarity with Git workflows'
+}
+
+function toggleNewJobForm(): void {
+  activeTab.value = 'jobs'
   errorMessage.value = ''
   statusMessage.value = ''
+  if (showCreateJob.value) {
+    showCreateJob.value = false
+    resetJobForm()
+    return
+  }
+  resetJobForm()
+  showCreateJob.value = true
+}
+
+function startEditJob(job: EmployerOpportunity): void {
+  activeTab.value = 'jobs'
+  errorMessage.value = ''
+  statusMessage.value = ''
+  confirmDeleteJobId.value = null
+  editingJobId.value = job.id
+  jobTitle.value = job.title
+  jobSummary.value = job.summary ?? ''
+  jobType.value = job.type
+  jobLevel.value = job.experienceLevel
+  jobLocation.value = job.location
+  jobWorkMode.value = job.workMode
+  jobSalaryMin.value = job.salaryMin ?? 0
+  jobSalaryMax.value = job.salaryMax ?? 0
+  jobDeadline.value = job.deadline || 'Open until filled'
+  jobTelegramUrl.value = job.telegramUrl ?? ''
+  jobSkills.value = (job.requiredSkills ?? []).join(', ')
+  jobResponsibilities.value = (job.responsibilities ?? []).join('\n')
+  jobReadiness.value = (job.readinessChecklist ?? []).join('\n')
+  showCreateJob.value = true
+}
+
+async function saveJob(): Promise<void> {
+  errorMessage.value = ''
+  statusMessage.value = ''
+  let normalizedTelegram: string | null = null
+  try {
+    normalizedTelegram = normalizeTelegramLink(jobTelegramUrl.value)
+  } catch (err) {
+    errorMessage.value = err instanceof Error ? err.message : 'Invalid Telegram link.'
+    return
+  }
+
+  const isEditing = Boolean(editingJobId.value)
+  const endpoint = isEditing
+    ? `/api/v1/employer/opportunities/${editingJobId.value}`
+    : '/api/v1/employer/opportunities'
+
   try {
     const salaryRange = `$${jobSalaryMin.value} – $${jobSalaryMax.value} / mo`
-    await apiRequest<EmployerOpportunity>('/api/v1/employer/opportunities', {
-      method: 'POST',
+    await apiRequest<EmployerOpportunity>(endpoint, {
+      method: isEditing ? 'PATCH' : 'POST',
       body: JSON.stringify({
         title: jobTitle.value,
         summary: jobSummary.value,
@@ -294,6 +372,7 @@ async function createJob(): Promise<void> {
         salaryMin: Number(jobSalaryMin.value),
         salaryMax: Number(jobSalaryMax.value),
         deadline: jobDeadline.value,
+        telegramUrl: normalizedTelegram ?? '',
         requiredSkills: jobSkills.value
           .split(',')
           .map((s) => s.trim())
@@ -309,12 +388,30 @@ async function createJob(): Promise<void> {
       }),
     })
     showCreateJob.value = false
-    jobTitle.value = ''
-    jobSummary.value = ''
-    opportunityStore.showToast('Job published to catalog', 'emerald')
+    resetJobForm()
+    opportunityStore.showToast(isEditing ? 'Opportunity updated' : 'Job published to catalog', 'emerald')
     await Promise.all([loadWorkspace(), opportunityStore.bootstrapBackendData()])
   } catch (err) {
-    errorMessage.value = err instanceof ApiClientError ? err.message : 'Unable to create job.'
+    errorMessage.value = err instanceof ApiClientError ? err.message : 'Unable to save job.'
+  }
+}
+
+async function deleteJob(jobId: string): Promise<void> {
+  errorMessage.value = ''
+  statusMessage.value = ''
+  try {
+    await apiRequest<void>(`/api/v1/employer/opportunities/${jobId}`, {
+      method: 'DELETE',
+    })
+    if (editingJobId.value === jobId) {
+      showCreateJob.value = false
+      resetJobForm()
+    }
+    confirmDeleteJobId.value = null
+    opportunityStore.showToast('Opportunity deleted', 'indigo')
+    await Promise.all([loadWorkspace(), opportunityStore.bootstrapBackendData()])
+  } catch (err) {
+    errorMessage.value = err instanceof ApiClientError ? err.message : 'Unable to delete job.'
   }
 }
 
@@ -409,10 +506,10 @@ onUnmounted(() => {
                 v-ripple
                 type="button"
                 class="button button--primary button--sm"
-                @click="activeTab = 'jobs'; showCreateJob = !showCreateJob"
+                @click="toggleNewJobForm"
               >
                 <Plus class="size-3.5" />
-                <span>{{ showCreateJob ? 'Cancel New Job' : 'Post New Job' }}</span>
+                <span>{{ showCreateJob ? (editingJobId ? 'Cancel Edit' : 'Cancel New Job') : 'Post New Job' }}</span>
               </button>
             </div>
           </div>
@@ -483,13 +580,15 @@ onUnmounted(() => {
               </button>
             </div>
 
-            <!-- Create Job Form -->
+            <!-- Create / Edit Job Form -->
             <form
               v-if="showCreateJob && company"
               class="card card--default space-y-4 border border-violet-500/30 bg-[#10101b] p-6"
-              @submit.prevent="createJob"
+              @submit.prevent="saveJob"
             >
-              <h2 class="text-base font-bold text-white">Publish New Opportunity</h2>
+              <h2 class="text-base font-bold text-white">
+                {{ editingJobId ? 'Edit Opportunity' : 'Publish New Opportunity' }}
+              </h2>
               <div class="grid gap-4 sm:grid-cols-2">
                 <label class="mui-field h-12 px-3.5">
                   <span class="mui-field-label">Role title *</span>
@@ -535,10 +634,22 @@ onUnmounted(() => {
                   </label>
                 </div>
               </div>
-              <label class="mui-field h-12 px-3.5">
-                <span class="mui-field-label">Required skills (comma separated)</span>
-                <input v-model="jobSkills" class="w-full bg-transparent text-sm text-white outline-none" />
-              </label>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <label class="mui-field h-12 px-3.5">
+                  <span class="mui-field-label">Required skills (comma separated)</span>
+                  <input v-model="jobSkills" class="w-full bg-transparent text-sm text-white outline-none" />
+                </label>
+                <label class="mui-field h-12 gap-2 px-3.5">
+                  <span class="mui-field-label">Telegram contact link (optional)</span>
+                  <Send class="size-3.5 shrink-0 text-sky-400" />
+                  <input
+                    v-model="jobTelegramUrl"
+                    type="text"
+                    placeholder="https://t.me/your_hr or @your_hr"
+                    class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+                  />
+                </label>
+              </div>
               <label class="mui-field min-h-20 px-3.5 py-2.5">
                 <span class="mui-field-label">Summary *</span>
                 <textarea v-model="jobSummary" required rows="2" class="w-full bg-transparent text-sm text-white outline-none"></textarea>
@@ -554,8 +665,16 @@ onUnmounted(() => {
                 </label>
               </div>
               <div class="flex justify-end gap-2">
-                <button type="button" class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200" @click="showCreateJob = false">Cancel</button>
-                <button type="submit" class="button button--primary button--sm">Publish Opportunity</button>
+                <button
+                  type="button"
+                  class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200"
+                  @click="showCreateJob = false; resetJobForm()"
+                >
+                  Cancel
+                </button>
+                <button type="submit" class="button button--primary button--sm">
+                  {{ editingJobId ? 'Save Changes' : 'Publish Opportunity' }}
+                </button>
               </div>
             </form>
 
@@ -578,15 +697,64 @@ onUnmounted(() => {
                     <span class="text-xs text-slate-400">{{ job.type }} · {{ job.location }} ({{ job.workMode }})</span>
                   </div>
                   <h3 class="mt-2 text-base font-bold text-white">{{ job.title }}</h3>
-                  <p class="mt-1 text-xs text-emerald-300">{{ job.salaryRange }}</p>
+                  <div class="mt-1 flex flex-wrap items-center gap-3 text-xs">
+                    <span class="text-emerald-300">{{ job.salaryRange }}</span>
+                    <a
+                      v-if="job.telegramUrl"
+                      :href="job.telegramUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="inline-flex items-center gap-1 rounded-full border border-sky-400/30 bg-sky-500/10 px-2.5 py-0.5 text-[11px] font-medium text-sky-300 hover:bg-sky-500/20"
+                    >
+                      <Send class="size-3" />
+                      <span>Telegram: {{ formatTelegramHandleLabel(job.telegramUrl) }}</span>
+                    </a>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  class="button button--outline button--sm border-white/15 bg-white/5 text-xs text-slate-200"
-                  @click="toggleJobStatus(job)"
-                >
-                  {{ job.status === 'PUBLISHED' ? 'Close Role' : 'Re-publish' }}
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    class="button button--outline button--sm border-violet-500/35 bg-violet-500/15 text-xs text-violet-200 hover:bg-violet-500/25"
+                    @click="startEditJob(job)"
+                  >
+                    <Pencil class="size-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="button button--outline button--sm border-white/15 bg-white/5 text-xs text-slate-200 hover:bg-white/10"
+                    @click="toggleJobStatus(job)"
+                  >
+                    {{ job.status === 'PUBLISHED' ? 'Close Role' : 'Re-publish' }}
+                  </button>
+
+                  <template v-if="confirmDeleteJobId === job.id">
+                    <button
+                      type="button"
+                      class="button button--outline button--sm border-rose-500/50 bg-rose-500/20 text-xs font-semibold text-rose-200 hover:bg-rose-500/30"
+                      @click="deleteJob(job.id)"
+                    >
+                      Confirm Delete
+                    </button>
+                    <button
+                      type="button"
+                      class="button button--outline button--sm border-white/15 bg-white/5 text-xs text-slate-300"
+                      @click="confirmDeleteJobId = null"
+                    >
+                      Cancel
+                    </button>
+                  </template>
+                  <button
+                    v-else
+                    type="button"
+                    class="button button--outline button--sm border-rose-500/30 bg-rose-500/10 text-xs text-rose-300 hover:bg-rose-500/20"
+                    @click="confirmDeleteJobId = job.id"
+                  >
+                    <Trash2 class="size-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
               </article>
             </div>
 

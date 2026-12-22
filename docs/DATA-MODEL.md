@@ -8,7 +8,7 @@
 - candidate_skills(candidate_id, skill_id, proficiency)
 - experiences(id, candidate_id, company, title, description, start_date, end_date)
 - companies(id, owner_user_id, name, slug, description, website, location, logo_storage_key, logo_mime_type, logo_updated_at, verification_status)
-- opportunities(id, company_id, title, description, type, location, salary_min, salary_max, status, deadline, created_at)
+- opportunities(id, company_id, title, description, type, location, salary_min, salary_max, status, deadline, telegram_url, created_at)
 - opportunity_skills(opportunity_id, skill_id, required_level)
 - applications(id, opportunity_id, candidate_id, cv_document_id, cover_letter, status, applied_at)
 - application_events(id, application_id, actor_user_id, old_status, new_status, note, created_at)

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   MapPin,
+  MessageCircle,
   Send,
   ShieldCheck,
   Sparkles,
@@ -231,6 +232,19 @@ const extraSkillsCount = computed(() =>
       </span>
 
       <div class="flex shrink-0 items-center gap-2">
+        <a
+          v-if="props.opportunity.telegramUrl"
+          :href="props.opportunity.telegramUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="button button--outline button--sm !rounded-xl border-sky-500/35 bg-sky-500/12 px-2.5 text-xs text-sky-200 hover:bg-sky-500/20"
+          aria-label="Contact employer directly on Telegram"
+          title="Message HR on Telegram"
+        >
+          <MessageCircle class="size-3.5 text-sky-400" />
+          <span>Telegram</span>
+        </a>
+
         <button
           type="button"
           class="button button--outline button--sm !rounded-xl border-white/15 bg-white/5 px-3 text-xs text-slate-200 hover:bg-white/10"
