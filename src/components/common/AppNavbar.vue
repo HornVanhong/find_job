@@ -1,21 +1,27 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight,
   Bookmark,
   Briefcase,
+  Building2,
   ChevronDown,
   Compass,
   FileText,
+  LogIn,
+  LogOut,
   Menu,
   ShieldCheck,
   UserRound,
   X,
 } from 'lucide-vue-next'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 const mobileMenuOpen = ref(false)
 const workspaceMenuOpen = ref(false)
@@ -32,6 +38,16 @@ const navItems = [
 function closeMenus(): void {
   mobileMenuOpen.value = false
   workspaceMenuOpen.value = false
+}
+
+async function handleSignOut(): Promise<void> {
+  closeMenus()
+  await authStore.logout()
+  await store.bootstrapBackendData()
+  store.showToast('Signed out', 'indigo')
+  if (route.path === '/employer' || route.path === '/admin') {
+    router.push('/')
+  }
 }
 
 function handleEscape(event: KeyboardEvent): void {
@@ -88,17 +104,17 @@ onUnmounted(() => {
           <span class="text-base font-bold tracking-tight text-white">
             NextStep<span class="text-violet-400">.</span>
           </span>
-          <span class="chip chip--accent chip--soft chip--sm hidden border border-violet-500/30 uppercase xl:inline-flex">
+          <span class="chip chip--accent chip--soft chip--sm hidden border border-violet-500/30 uppercase 2xl:inline-flex">
             <span class="chip__label">Cambodia</span>
           </span>
         </RouterLink>
 
-        <div class="hidden items-center gap-1 lg:flex">
+        <div class="hidden items-center gap-0.5 lg:flex">
           <RouterLink
             v-for="item in navItems"
             :key="item.label"
             :to="item.to"
-            class="rounded-xl px-3 py-1.5 text-sm font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
+            class="rounded-xl px-2.5 py-1.5 text-[13px] font-medium whitespace-nowrap text-slate-300 transition hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
             :class="{
               'bg-violet-500/15 font-semibold text-violet-300 hover:bg-violet-500/20 hover:text-violet-200':
                 item.matchPath && route.path === item.matchPath,
@@ -137,7 +153,7 @@ onUnmounted(() => {
             >
               <UserRound class="size-3" />
             </span>
-            <span>Guest Preview</span>
+            <span>{{ authStore.user ? authStore.user.fullName : 'Guest Preview' }}</span>
             <ChevronDown class="size-3.5 text-slate-400" />
           </button>
 
@@ -148,17 +164,47 @@ onUnmounted(() => {
           >
             <div class="border-b border-white/10 pb-2.5">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-xs font-bold text-white">Candidate Workspace</p>
+                <p class="truncate text-xs font-bold text-white">
+                  {{ authStore.user ? authStore.user.fullName : 'Candidate Workspace' }}
+                </p>
                 <span class="chip chip--accent chip--soft chip--sm">
-                  <span class="chip__label">Phase 1 Guest</span>
+                  <span class="chip__label">
+                    {{ authStore.user ? authStore.user.role : 'Guest' }}
+                  </span>
                 </span>
               </div>
-              <p class="mt-1 text-[11px] leading-4 text-slate-400">
-                Preview mode active. Uploaded CVs and draft applications stay in your local browser.
+              <p class="mt-1 truncate text-[11px] leading-4 text-slate-400">
+                {{
+                  authStore.user
+                    ? authStore.user.email
+                    : 'Sign in or create an account to save applications & CVs in the backend.'
+                }}
               </p>
             </div>
 
             <div class="mt-2 space-y-1">
+              <RouterLink
+                v-if="authStore.isEmployer"
+                to="/employer"
+                role="menuitem"
+                class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-emerald-300 transition hover:bg-white/8"
+                @click="workspaceMenuOpen = false"
+              >
+                <Building2 class="size-3.5" />
+                Employer Portal
+              </RouterLink>
+
+              <RouterLink
+                v-if="authStore.isAdmin"
+                to="/admin"
+                role="menuitem"
+                class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-violet-300 transition hover:bg-white/8"
+                @click="workspaceMenuOpen = false"
+              >
+                <ShieldCheck class="size-3.5" />
+                Admin Console
+              </RouterLink>
+
               <RouterLink
                 to="/cv"
                 role="menuitem"
@@ -222,9 +268,42 @@ onUnmounted(() => {
                 <ShieldCheck class="size-3.5 text-emerald-400" />
                 Employer Verification Standards
               </RouterLink>
+
+              <div class="border-t border-white/10 pt-1.5">
+                <button
+                  v-if="authStore.isAuthenticated"
+                  type="button"
+                  role="menuitem"
+                  class="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-300 transition hover:bg-white/8"
+                  @click="handleSignOut"
+                >
+                  <LogOut class="size-3.5" />
+                  Sign Out
+                </button>
+                <RouterLink
+                  v-else
+                  to="/auth"
+                  role="menuitem"
+                  class="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-violet-300 transition hover:bg-white/8"
+                  @click="workspaceMenuOpen = false"
+                >
+                  <LogIn class="size-3.5" />
+                  Sign In / Register
+                </RouterLink>
+              </div>
             </div>
           </div>
         </div>
+
+        <RouterLink
+          v-if="!authStore.isAuthenticated && route.path !== '/auth'"
+          v-ripple
+          to="/auth"
+          class="button button--outline button--sm hidden border-white/15 bg-white/5 text-xs text-slate-200 hover:bg-white/10 sm:inline-flex"
+        >
+          <LogIn class="size-3.5 text-violet-400" />
+          <span>Sign In</span>
+        </RouterLink>
 
         <RouterLink
           v-if="route.path !== '/jobs'"
@@ -271,9 +350,33 @@ onUnmounted(() => {
         <div
           class="flex items-center justify-between rounded-xl border border-violet-500/25 bg-violet-500/10 px-3 py-2 text-xs text-slate-200"
         >
-          <span class="font-semibold text-white">Guest Explorer Mode</span>
-          <span class="font-semibold text-violet-300">Phase 1 Preview</span>
+          <span class="truncate font-semibold text-white">
+            {{ authStore.user ? authStore.user.fullName : 'Guest Explorer Mode' }}
+          </span>
+          <span class="font-semibold text-violet-300">
+            {{ authStore.user ? authStore.user.role : 'Guest' }}
+          </span>
         </div>
+
+        <RouterLink
+          v-if="authStore.isEmployer"
+          to="/employer"
+          class="button button--outline button--full-width border-emerald-500/35 bg-emerald-500/10 text-sm text-emerald-300"
+          @click="closeMenus"
+        >
+          <Building2 class="size-4" />
+          Employer Portal
+        </RouterLink>
+
+        <RouterLink
+          v-if="authStore.isAdmin"
+          to="/admin"
+          class="button button--outline button--full-width border-violet-500/35 bg-violet-500/10 text-sm text-violet-300"
+          @click="closeMenus"
+        >
+          <ShieldCheck class="size-4" />
+          Admin Console
+        </RouterLink>
 
         <RouterLink
           to="/cv"
@@ -300,6 +403,26 @@ onUnmounted(() => {
         >
           <Bookmark class="size-4 text-violet-400" />
           Saved shortlist ({{ store.savedCount }})
+        </RouterLink>
+
+        <button
+          v-if="authStore.isAuthenticated"
+          type="button"
+          class="button button--outline button--full-width border-rose-500/30 bg-rose-500/10 text-sm text-rose-300"
+          @click="handleSignOut"
+        >
+          <LogOut class="size-4" />
+          Sign Out
+        </button>
+
+        <RouterLink
+          v-else
+          to="/auth"
+          class="button button--outline button--full-width border-white/15 bg-white/5 text-sm text-violet-300"
+          @click="closeMenus"
+        >
+          <LogIn class="size-4" />
+          Sign In / Register
         </RouterLink>
 
         <RouterLink

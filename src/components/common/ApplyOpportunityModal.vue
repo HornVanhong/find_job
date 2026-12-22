@@ -19,9 +19,11 @@ import {
   Upload,
   X,
 } from 'lucide-vue-next'
+import { ApiClientError } from '@/api/client'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import CvDocumentPreview from '@/components/common/CvDocumentPreview.vue'
 import { CAMBODIA_LOCATIONS } from '@/data/opportunities'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type {
   ApplicationDocumentMeta,
@@ -42,6 +44,7 @@ import {
 } from '@/utils/cvDocument'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 
 const opportunity = computed(() => store.applyTargetOpportunity)
@@ -67,6 +70,7 @@ const location = ref('Phnom Penh')
 const portfolioUrl = ref('')
 const coverLetter = ref('')
 const cvDocument = ref<ApplicationDocumentMeta | null>(null)
+const attachedFile = ref<File | null>(null)
 const cvPreviewDoc = ref<SavedCvDocument | null>(null)
 const cvSessionPreviewUrl = ref<string | undefined>(undefined)
 const showInlineCvPreview = ref(false)
@@ -74,6 +78,7 @@ const saveUploadedToMyCv = ref(true)
 const confirmedChecklistItems = ref<string[]>([])
 const fieldErrors = ref<Record<string, string>>({})
 const submitError = ref('')
+const isSubmitting = ref(false)
 const isDraggingFile = ref(false)
 const submittedRecord = ref<JobApplication | null>(null)
 const fileInputRef = ref<HTMLInputElement | null>(null)
@@ -93,10 +98,13 @@ function clearLocalSessionUrl(): void {
 function attachFromSavedCv(): void {
   if (!store.savedCv) return
   clearLocalSessionUrl()
+  attachedFile.value = null
   cvDocument.value = {
+    id: store.savedCv.id,
     originalName: store.savedCv.originalName,
     mimeType: store.savedCv.mimeType,
     sizeBytes: store.savedCv.sizeBytes,
+    contentUrl: store.savedCv.contentUrl,
   }
   cvPreviewDoc.value = store.savedCv
   cvSessionPreviewUrl.value = store.getSavedCvSessionUrl(store.savedCv.id)
@@ -111,7 +119,12 @@ function resetFormState(): void {
   submittedRecord.value = null
   showInlineCvPreview.value = false
   saveUploadedToMyCv.value = true
+  attachedFile.value = null
   clearLocalSessionUrl()
+  if (authStore.user) {
+    if (!fullName.value) fullName.value = authStore.user.fullName
+    if (!email.value) email.value = authStore.user.email
+  }
   if (store.savedCv) {
     attachFromSavedCv()
   } else {
@@ -162,6 +175,7 @@ async function attachFile(file: File | undefined): Promise<void> {
   }
 
   clearLocalSessionUrl()
+  attachedFile.value = file
   const sessionUrl = typeof URL !== 'undefined' ? URL.createObjectURL(file) : undefined
   let dataUrl: string | undefined
   if (file.size <= MAX_PERSISTED_CV_DATA_URL_BYTES) {
@@ -176,12 +190,22 @@ async function attachFile(file: File | undefined): Promise<void> {
   cvPreviewDoc.value = buildSavedCvRecord(meta, { dataUrl, isSample: false })
   cvSessionPreviewUrl.value = sessionUrl
   if (saveUploadedToMyCv.value) {
-    store.setSavedCv({
-      ...meta,
-      dataUrl,
-      sessionUrl,
-      isSample: false,
-    })
+    try {
+      const saved = await store.uploadCvFile(file, true)
+      cvDocument.value = {
+        id: saved.id,
+        originalName: saved.originalName,
+        mimeType: saved.mimeType,
+        sizeBytes: saved.sizeBytes,
+        contentUrl: saved.contentUrl,
+      }
+      cvPreviewDoc.value = saved
+    } catch (err) {
+      fieldErrors.value = {
+        ...fieldErrors.value,
+        cvDocument: err instanceof ApiClientError ? err.message : 'Unable to upload CV.',
+      }
+    }
   }
   const nextErrors = { ...fieldErrors.value }
   delete nextErrors.cvDocument
@@ -216,6 +240,7 @@ function attachSampleCv(): void {
 
 function removeCv(): void {
   cvDocument.value = null
+  attachedFile.value = null
   cvPreviewDoc.value = null
   showInlineCvPreview.value = false
   clearLocalSessionUrl()
@@ -224,8 +249,8 @@ function removeCv(): void {
   }
 }
 
-function handleSubmit(): void {
-  if (!opportunity.value) return
+async function handleSubmit(): Promise<void> {
+  if (!opportunity.value || isSubmitting.value) return
   submitError.value = ''
 
   const errors = validateApplicationForm({
@@ -243,8 +268,9 @@ function handleSubmit(): void {
     return
   }
 
+  isSubmitting.value = true
   try {
-    const record = store.submitApplication({
+    const record = await store.submitApplication({
       opportunityId: opportunity.value.id,
       fullName: fullName.value,
       email: email.value,
@@ -253,11 +279,17 @@ function handleSubmit(): void {
       portfolioUrl: portfolioUrl.value,
       coverLetter: coverLetter.value,
       cvDocument: cvDocument.value!,
+      cvFile: attachedFile.value ?? undefined,
       confirmedChecklistItems: confirmedChecklistItems.value,
     })
     submittedRecord.value = record
   } catch (err) {
-    submitError.value = err instanceof Error ? err.message : 'Unable to submit preview application.'
+    submitError.value =
+      err instanceof ApiClientError || err instanceof Error
+        ? err.message
+        : 'Unable to submit application.'
+  } finally {
+    isSubmitting.value = false
   }
 }
 

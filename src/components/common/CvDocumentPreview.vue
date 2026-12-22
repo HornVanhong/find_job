@@ -41,7 +41,9 @@ onUnmounted(() => {
   cleanupGeneratedUrl()
 })
 
-const resolvedUrl = computed(() => props.sessionUrl ?? generatedObjectUrl.value ?? null)
+const resolvedUrl = computed(
+  () => props.sessionUrl ?? generatedObjectUrl.value ?? props.document?.contentUrl ?? null,
+)
 const canRenderPdfIframe = computed(
   () => Boolean(props.document && isPdfDocument(props.document) && resolvedUrl.value),
 )

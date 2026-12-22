@@ -1,15 +1,21 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { apiRequest } from '@/api/client'
 import { SAMPLE_COMPANIES, SAMPLE_OPPORTUNITIES } from '@/data/opportunities'
+import { useAuthStore } from '@/stores/auth'
 import {
   createJobApplicationRecord,
   hasActiveApplication,
   transitionApplicationStatus,
 } from '@/utils/applicationValidation'
 import {
+  MAX_PERSISTED_CV_DATA_URL_BYTES,
   buildSavedCvRecord,
+  createSamplePdfDataUrl,
+  readFileAsDataUrl,
 } from '@/utils/cvDocument'
 import type {
+  ApplicationStatus,
   ApplicationSubmissionInput,
   CompanySummary,
   ExperienceLevel,
@@ -19,6 +25,83 @@ import type {
   OpportunityType,
   SavedCvDocument,
 } from '@/types/opportunity'
+
+interface BackendDocumentDto {
+  id: string
+  originalName: string
+  mimeType: string
+  sizeBytes: number
+  primaryCv: boolean
+  createdAt: string
+  contentUrl: string
+}
+
+interface BackendApplicationEventDto {
+  id: string
+  oldStatus: string | null
+  newStatus: string
+  note: string
+  createdAt: string
+}
+
+interface BackendApplicationDto {
+  id: string
+  opportunityId: string
+  candidateId: string
+  fullName: string
+  email: string
+  phone: string
+  applicantLocation: string
+  portfolioUrl?: string
+  coverLetter?: string
+  cvDocument: BackendDocumentDto
+  confirmedChecklistItems: string[]
+  status: string
+  appliedAt: string
+  events: BackendApplicationEventDto[]
+  isSample: boolean
+}
+
+function mapBackendApplication(dto: BackendApplicationDto): JobApplication {
+  return {
+    id: dto.id,
+    opportunityId: dto.opportunityId,
+    fullName: dto.fullName,
+    email: dto.email,
+    phone: dto.phone,
+    location: dto.applicantLocation,
+    portfolioUrl: dto.portfolioUrl,
+    coverLetter: dto.coverLetter,
+    cvDocument: {
+      id: dto.cvDocument.id,
+      originalName: dto.cvDocument.originalName,
+      mimeType: dto.cvDocument.mimeType,
+      sizeBytes: dto.cvDocument.sizeBytes,
+      contentUrl: dto.cvDocument.contentUrl,
+    },
+    confirmedChecklistItems: dto.confirmedChecklistItems ?? [],
+    status: dto.status.toLowerCase() as ApplicationStatus,
+    appliedAt: dto.appliedAt,
+    events: (dto.events ?? []).map((evt) => ({
+      id: evt.id,
+      oldStatus: evt.oldStatus ? (evt.oldStatus.toLowerCase() as ApplicationStatus) : null,
+      newStatus: evt.newStatus.toLowerCase() as ApplicationStatus,
+      note: evt.note,
+      createdAt: evt.createdAt,
+    })),
+    isSample: dto.isSample,
+  }
+}
+
+function dataUrlToFile(dataUrl: string, filename: string, mimeType: string): File {
+  const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new File([bytes], filename, { type: mimeType })
+}
 
 const APPLICATIONS_STORAGE_KEY = 'nextstep.applications.v1'
 const SAVED_CV_STORAGE_KEY = 'nextstep.saved_cv.v1'
@@ -76,6 +159,7 @@ export const useOpportunityStore = defineStore('opportunities', () => {
   const savedCv = ref<SavedCvDocument | null>(loadStoredCv())
   const sessionCvUrls = ref<Record<string, string>>({})
   const applications = ref<JobApplication[]>(loadStoredApplications())
+  const backendConnected = ref(false)
   const selectedOpportunityId = ref<string | null>(null)
   const applyTargetOpportunityId = ref<string | null>(null)
   const isLoading = ref(false)
@@ -235,15 +319,94 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     return savedIds.value.includes(id)
   }
 
-  function toggleSaved(id: string): void {
-    const role = opportunities.value.find((item) => item.id === id)
-    if (savedIds.value.includes(id)) {
-      savedIds.value = savedIds.value.filter((savedId) => savedId !== id)
-      showToast(role ? `Removed "${role.title}" from shortlist` : 'Removed from shortlist', 'indigo')
+  async function bootstrapBackendData(): Promise<void> {
+    try {
+      const [oppsPage, companyList] = await Promise.all([
+        apiRequest<{ items: Opportunity[] }>('/api/v1/opportunities?size=50'),
+        apiRequest<CompanySummary[]>('/api/v1/companies'),
+      ])
+      if (Array.isArray(oppsPage.items) && oppsPage.items.length > 0) {
+        opportunities.value = oppsPage.items
+      }
+      if (Array.isArray(companyList) && companyList.length > 0) {
+        companies.value = companyList
+      }
+      backendConnected.value = true
+    } catch {
+      backendConnected.value = false
       return
     }
-    savedIds.value = [...savedIds.value, id]
-    showToast(role ? `Saved "${role.title}" to shortlist` : 'Saved to shortlist', 'emerald')
+
+    const authStore = useAuthStore()
+    if (!authStore.isCandidate) {
+      return
+    }
+
+    try {
+      const [saved, primaryCv, backendApps] = await Promise.all([
+        apiRequest<string[]>('/api/v1/candidate/saved'),
+        apiRequest<BackendDocumentDto | undefined>('/api/v1/candidate/documents/cv'),
+        apiRequest<BackendApplicationDto[]>('/api/v1/candidate/applications'),
+      ])
+      if (Array.isArray(saved)) {
+        savedIds.value = saved
+      }
+      if (primaryCv && primaryCv.id) {
+        savedCv.value = {
+          id: primaryCv.id,
+          originalName: primaryCv.originalName,
+          mimeType: primaryCv.mimeType,
+          sizeBytes: primaryCv.sizeBytes,
+          uploadedAt: primaryCv.createdAt,
+          contentUrl: primaryCv.contentUrl,
+        }
+      } else {
+        savedCv.value = null
+      }
+      if (Array.isArray(backendApps)) {
+        applications.value = backendApps.map(mapBackendApplication)
+      }
+    } catch {
+      // Preserve local preview state if candidate sync fails
+    }
+  }
+
+  async function toggleSaved(id: string): Promise<void> {
+    const role = opportunities.value.find((item) => item.id === id)
+    const authStore = useAuthStore()
+    const wasSaved = savedIds.value.includes(id)
+
+    if (wasSaved) {
+      savedIds.value = savedIds.value.filter((savedId) => savedId !== id)
+    } else {
+      savedIds.value = [...savedIds.value, id]
+    }
+
+    if (authStore.isCandidate) {
+      try {
+        await apiRequest<void>(`/api/v1/candidate/saved/${id}`, {
+          method: wasSaved ? 'DELETE' : 'PUT',
+        })
+      } catch {
+        // Rollback on failure
+        savedIds.value = wasSaved
+          ? [...savedIds.value, id]
+          : savedIds.value.filter((savedId) => savedId !== id)
+        showToast('Could not update saved shortlist on server', 'indigo')
+        return
+      }
+    }
+
+    showToast(
+      wasSaved
+        ? role
+          ? `Removed "${role.title}" from shortlist`
+          : 'Removed from shortlist'
+        : role
+          ? `Saved "${role.title}" to shortlist`
+          : 'Saved to shortlist',
+      wasSaved ? 'indigo' : 'emerald',
+    )
   }
 
   function isMilestoneCompleted(key: string): boolean {
@@ -287,13 +450,107 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     return hasActiveApplication(applications.value, opportunityId)
   }
 
-  function submitApplication(input: ApplicationSubmissionInput): JobApplication {
+  async function uploadCvFile(file: File, setAsPrimary = true): Promise<SavedCvDocument> {
+    const authStore = useAuthStore()
+    const sessionUrl = typeof URL !== 'undefined' ? URL.createObjectURL(file) : undefined
+
+    if (authStore.isCandidate) {
+      const formData = new FormData()
+      formData.append('file', file)
+      formData.append('primary', String(setAsPrimary))
+      const doc = await apiRequest<BackendDocumentDto>('/api/v1/candidate/documents/cv', {
+        method: 'POST',
+        body: formData,
+      })
+      const record: SavedCvDocument = {
+        id: doc.id,
+        originalName: doc.originalName,
+        mimeType: doc.mimeType,
+        sizeBytes: doc.sizeBytes,
+        uploadedAt: doc.createdAt,
+        contentUrl: doc.contentUrl,
+      }
+      if (setAsPrimary) {
+        if (savedCv.value && sessionCvUrls.value[savedCv.value.id] && typeof URL !== 'undefined') {
+          URL.revokeObjectURL(sessionCvUrls.value[savedCv.value.id])
+        }
+        if (sessionUrl) {
+          sessionCvUrls.value = { ...sessionCvUrls.value, [record.id]: sessionUrl }
+        }
+        savedCv.value = record
+        persistSavedCv(record)
+        showToast(`Uploaded "${record.originalName}" to My CV`, 'emerald')
+      }
+      return record
+    }
+
+    let dataUrl: string | undefined
+    if (file.size <= MAX_PERSISTED_CV_DATA_URL_BYTES) {
+      dataUrl = await readFileAsDataUrl(file)
+    }
+    return setSavedCv({
+      originalName: file.name,
+      mimeType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      dataUrl,
+      sessionUrl,
+      isSample: false,
+    })
+  }
+
+  async function submitApplication(input: ApplicationSubmissionInput): Promise<JobApplication> {
+    const authStore = useAuthStore()
+    const role = opportunities.value.find((item) => item.id === input.opportunityId)
+
+    if (authStore.isCandidate) {
+      let cvDocumentId = input.cvDocument.id
+      if (!cvDocumentId) {
+        if (input.cvFile) {
+          const uploaded = await uploadCvFile(input.cvFile, !savedCv.value)
+          cvDocumentId = uploaded.id
+        } else {
+          const fallbackDataUrl = createSamplePdfDataUrl()
+          const sampleFile = dataUrlToFile(
+            fallbackDataUrl,
+            input.cvDocument.originalName || 'nextstep-sample-cv-template.pdf',
+            'application/pdf',
+          )
+          const uploaded = await uploadCvFile(sampleFile, false)
+          cvDocumentId = uploaded.id
+        }
+      }
+
+      const created = await apiRequest<BackendApplicationDto>('/api/v1/candidate/applications', {
+        method: 'POST',
+        body: JSON.stringify({
+          opportunityId: input.opportunityId,
+          cvDocumentId,
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+          location: input.location,
+          portfolioUrl: input.portfolioUrl || undefined,
+          coverLetter: input.coverLetter || undefined,
+          confirmedChecklistItems: input.confirmedChecklistItems,
+        }),
+      })
+      const mapped = mapBackendApplication(created)
+      applications.value = [mapped, ...applications.value]
+      if (!completedMilestones.value.includes('apply-0')) {
+        completedMilestones.value = [...completedMilestones.value, 'apply-0']
+      }
+      showToast(
+        role ? `Application submitted for "${role.title}"` : 'Application submitted',
+        'emerald',
+      )
+      return mapped
+    }
+
     const record = createJobApplicationRecord(input, applications.value)
     applications.value = [record, ...applications.value]
     if (!completedMilestones.value.includes('apply-0')) {
       completedMilestones.value = [...completedMilestones.value, 'apply-0']
     }
-    const role = opportunities.value.find((item) => item.id === input.opportunityId)
     showToast(
       role
         ? `Preview application submitted for "${role.title}"`
@@ -369,7 +626,17 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     return record
   }
 
-  function clearSavedCv(): void {
+  async function clearSavedCv(): Promise<void> {
+    const authStore = useAuthStore()
+    const targetId = savedCv.value?.id
+    if (authStore.isCandidate && targetId) {
+      try {
+        await apiRequest<void>(`/api/v1/candidate/documents/${targetId}`, { method: 'DELETE' })
+      } catch {
+        showToast('Could not remove CV on server', 'indigo')
+        return
+      }
+    }
     if (savedCv.value && sessionCvUrls.value[savedCv.value.id] && typeof URL !== 'undefined') {
       URL.revokeObjectURL(sessionCvUrls.value[savedCv.value.id])
       const rest = { ...sessionCvUrls.value }
@@ -385,9 +652,29 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     return sessionCvUrls.value[id]
   }
 
-  function withdrawApplication(applicationId: string): void {
+  async function withdrawApplication(applicationId: string): Promise<void> {
     const target = applications.value.find((item) => item.id === applicationId)
     if (!target || target.status === 'withdrawn') return
+
+    const authStore = useAuthStore()
+    if (authStore.isCandidate) {
+      try {
+        const updated = await apiRequest<BackendApplicationDto>(
+          `/api/v1/candidate/applications/${applicationId}/withdraw`,
+          { method: 'POST' },
+        )
+        const mapped = mapBackendApplication(updated)
+        applications.value = applications.value.map((item) =>
+          item.id === applicationId ? mapped : item,
+        )
+        showToast('Application withdrawn', 'indigo')
+        return
+      } catch {
+        showToast('Could not withdraw application on server', 'indigo')
+        return
+      }
+    }
+
     applications.value = applications.value.map((item) =>
       item.id === applicationId
         ? transitionApplicationStatus(
@@ -464,6 +751,7 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     applyTargetOpportunityId,
     applyTargetOpportunity,
     applyTargetCompany,
+    backendConnected,
     isLoading,
     demoModalOpen,
     completedMilestones,
@@ -471,6 +759,7 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     filters,
     filteredOpportunities,
     featuredOpportunities,
+    bootstrapBackendData,
     isSaved,
     toggleSaved,
     isMilestoneCompleted,
@@ -485,6 +774,7 @@ export const useOpportunityStore = defineStore('opportunities', () => {
     advancePreviewStage,
     withdrawApplication,
     setSavedCv,
+    uploadCvFile,
     clearSavedCv,
     getSavedCvSessionUrl,
     openDemoModal,

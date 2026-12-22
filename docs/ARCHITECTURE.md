@@ -12,14 +12,13 @@ Use a modular monolith for the backend. Split services only when scale and opera
 - Tailwind CSS
 - Axios (add when backend integration begins)
 
-## Backend (planned)
+## Backend (Java 21 + Spring Boot modular monolith in `backend/`)
 - Java 21+
-- Spring Boot
-- Spring Security
-- Spring Data JPA or MyBatis (choose one persistence approach)
-- PostgreSQL
-- Redis for caching/rate limiting when needed
-- S3-compatible object storage for CV files
+- Spring Boot (`webmvc`, `security`, `data-jpa`, `validation`, `flyway`)
+- PostgreSQL 16 (`postgres` profile via `docker-compose.yml`) + H2 PostgreSQL-mode fallback (`dev` profile)
+- Signed `HttpOnly` cookie JWT authentication + BCrypt password hashing
+- Private filesystem CV storage (`nextstep.storage.documents-dir`) with MIME + magic-byte validation and owner/applicant authorization
+- Frontend integration via Vite `/api` proxy and typed `fetch` API client (`src/api/client.ts`)
 
 ## Suggested backend modules
 - identity

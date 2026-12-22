@@ -22,10 +22,12 @@ import AppFooter from '@/components/common/AppFooter.vue'
 import AppNavbar from '@/components/common/AppNavbar.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import OpportunityDetailModal from '@/components/common/OpportunityDetailModal.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type { ApplicationStatus, BadgeTone, Opportunity } from '@/types/opportunity'
 import { formatFileSize } from '@/utils/applicationValidation'
 
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 
 const statusFilter = ref<'all' | ApplicationStatus>('all')
@@ -36,6 +38,8 @@ const statusLabels: Record<ApplicationStatus, string> = {
   submitted: 'Submitted',
   in_review: 'In Review',
   interview: 'Interview',
+  hired: 'Hired',
+  rejected: 'Not Selected',
   withdrawn: 'Withdrawn',
 }
 
@@ -43,6 +47,8 @@ const statusTones: Record<ApplicationStatus, BadgeTone> = {
   submitted: 'indigo',
   in_review: 'amber',
   interview: 'emerald',
+  hired: 'emerald',
+  rejected: 'neutral',
   withdrawn: 'neutral',
 }
 
@@ -219,14 +225,29 @@ function handleQuickApply(): void {
       <!-- Workspace Content -->
       <section class="bg-[#080810] py-10 sm:py-14">
         <div class="mx-auto max-w-7xl space-y-8 px-4 sm:px-6 lg:px-8">
-          <div class="alert alert--warning border border-amber-500/25 bg-amber-500/10 py-3">
+          <div
+            v-if="authStore.isCandidate"
+            class="alert alert--success border border-emerald-500/25 bg-emerald-500/10 py-3"
+          >
+            <span class="alert__indicator text-emerald-300">
+              <CheckCircle2 class="size-4" />
+            </span>
+            <p class="alert__description text-xs leading-5 text-emerald-100">
+              <strong>Live Account Sync Active:</strong> Your applications, attached CVs, and
+              employer stage updates are persisted on the NextStep Spring Boot API.
+            </p>
+          </div>
+          <div
+            v-else
+            class="alert alert--warning border border-amber-500/25 bg-amber-500/10 py-3"
+          >
             <span class="alert__indicator text-amber-300">
               <Info class="size-4" />
             </span>
             <p class="alert__description text-xs leading-5 text-amber-100">
-              <strong>Phase 1 Workspace Preview:</strong> Applications submitted here are stored
-              locally in your browser session for testing NextStep's Apply &amp; Track experience and
-              are not transmitted to live companies.
+              <strong>Guest Preview Mode:</strong> Sign in at
+              <RouterLink to="/auth" class="underline hover:text-white">/auth</RouterLink>
+              to persist applications and private CVs in the backend database.
             </p>
           </div>
 
@@ -348,7 +369,7 @@ function handleQuickApply(): void {
 
                   <div class="flex flex-wrap items-center gap-2">
                     <button
-                      v-if="app.status === 'submitted' || app.status === 'in_review'"
+                      v-if="!authStore.isCandidate && (app.status === 'submitted' || app.status === 'in_review')"
                       v-ripple
                       type="button"
                       class="button button--outline button--sm border-violet-500/35 bg-violet-500/15 text-xs text-violet-200 hover:bg-violet-500/25"

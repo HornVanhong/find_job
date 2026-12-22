@@ -1,35 +1,46 @@
-# Career Platform — Vue Starter
+# NextStep — Cambodia Career Platform (Full-Stack)
 
-A Vue 3 + TypeScript + Vite starter for a Cambodia-first career platform connecting students, fresh graduates, job seekers, and employers.
+A full-stack Vue 3 + TypeScript + Java 21 Spring Boot platform helping students, fresh graduates, job seekers, and verified employers in Cambodia move across the career journey:
 
-## Included
-- Vue 3, TypeScript, Vite
-- Vue Router and Pinia
-- Tailwind CSS v4 with Vite plugin
-- Lucide Vue icons
-- Responsive landing page and job discovery page
-- Starter product documentation in `docs/`
+**Discover → Prepare → Apply → Track → Get Hired**
 
-## Requirements
-- Node.js 20.19+ or 22.12+
-- npm 10+
+## Stack
+- **Frontend**: Vue 3 (Composition API, `<script setup lang="ts">`), TypeScript, Vite, Vue Router, Pinia, Tailwind CSS v4, `@heroui/styles`, Lucide Vue icons
+- **Backend**: Java 21, Spring Boot 4 (`webmvc`, `security`, `data-jpa`, `validation`, `flyway`), BCrypt + signed `HttpOnly` cookie JWT
+- **Database**: PostgreSQL 16 (via `docker-compose.yml` + `postgres` profile) or zero-Docker local H2 file DB (`dev` profile)
+- **Docs**: See `docs/PRD.md`, `docs/FRD.md`, `docs/ARCHITECTURE.md`, `docs/DATA-MODEL.md`, and `docs/API.md`
 
-## Run locally
+## Quick Start (Zero-Docker Local Dev)
+
+### 1. Start the Spring Boot API (`http://localhost:8085`)
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+*(Runs with the default `dev` profile using Flyway migrations and an embedded H2 PostgreSQL-mode database stored under `backend/storage/`.)*
+
+### 2. Start the Frontend (`http://localhost:5173`)
 ```bash
 npm install
 npm run dev
 ```
-Open the URL printed by Vite (normally http://localhost:5173).
+Vite proxies `/api/*` automatically to `http://127.0.0.1:8085` (override via `VITE_API_TARGET`).
 
-## Build and check
+## Quick Start with PostgreSQL (Docker Compose)
 ```bash
-npm run build
-npm run type-check
+cp .env.example .env
+docker compose up -d
+cd backend
+./mvnw spring-boot:run -Dspring-boot.run.profiles=postgres
 ```
 
-## Project direction
-The platform is not only a job board. Its differentiator is a **career journey**:
-Discover opportunities → Prepare skills → Apply → Track progress → Get hired.
+## Checks & Tests
+```bash
+# Frontend unit tests, type-check, and production build
+npm test
+npm run type-check
+npm run build
 
-## Current scope
-This is a frontend starter with mock job data. Authentication, employer workflows, persistence, and Spring Boot APIs are documented as the next implementation phases, not yet connected.
+# Backend integration tests
+cd backend && ./mvnw test
+```

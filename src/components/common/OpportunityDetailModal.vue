@@ -1,17 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   ArrowRight,
   Bookmark,
   Building2,
   CheckCircle2,
+  Flag,
   Info,
   MapPin,
   Send,
   ShieldCheck,
   X,
 } from 'lucide-vue-next'
+import { ApiClientError, apiRequest } from '@/api/client'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import CompanyLogo from '@/components/common/CompanyLogo.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type { CompanySummary, Opportunity } from '@/types/opportunity'
 
@@ -22,10 +26,40 @@ interface Props {
 }
 
 const props = defineProps<Props>()
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 const isApplied = computed(() =>
   props.opportunity ? store.hasApplied(props.opportunity.id) : false,
 )
+
+const reportOpen = ref(false)
+const reportReason = ref('Misleading details')
+const reportDescription = ref('')
+const reportError = ref('')
+
+async function submitListingReport(): Promise<void> {
+  if (!props.opportunity) return
+  reportError.value = ''
+  if (!authStore.isAuthenticated) {
+    reportError.value = 'Please sign in first to submit a moderation report.'
+    return
+  }
+  try {
+    await apiRequest('/api/v1/reports', {
+      method: 'POST',
+      body: JSON.stringify({
+        opportunityId: props.opportunity.id,
+        reason: reportReason.value,
+        description: reportDescription.value,
+      }),
+    })
+    reportDescription.value = ''
+    reportOpen.value = false
+    store.showToast('Report submitted for admin review', 'emerald')
+  } catch (err) {
+    reportError.value = err instanceof ApiClientError ? err.message : 'Unable to submit report.'
+  }
+}
 
 const emit = defineEmits<{
   (e: 'close'): void
@@ -64,25 +98,32 @@ onUnmounted(() => {
         <div
           class="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-[#11111d] px-6 py-4 sm:py-5"
         >
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <BaseBadge tone="amber">Illustrative sample listing</BaseBadge>
-              <BaseBadge v-if="props.opportunity.companyVerified" tone="emerald">
-                <ShieldCheck class="size-3" />
-                Verified employer model
-              </BaseBadge>
+          <div class="flex min-w-0 items-start gap-3.5">
+            <CompanyLogo
+              :name="props.opportunity.companyName"
+              :logo-url="props.opportunity.companyLogoUrl || props.company?.logoUrl"
+              size-class="size-12 rounded-xl text-sm"
+            />
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseBadge tone="amber">Illustrative sample listing</BaseBadge>
+                <BaseBadge v-if="props.opportunity.companyVerified" tone="emerald">
+                  <ShieldCheck class="size-3" />
+                  Verified employer model
+                </BaseBadge>
+              </div>
+              <h2
+                :id="`opportunity-modal-title-${props.opportunity.id}`"
+                class="modal__heading mt-2.5 text-xl font-bold tracking-tight text-white"
+              >
+                {{ props.opportunity.title }}
+              </h2>
+              <p class="mt-1 text-sm text-slate-400">
+                {{ props.opportunity.companyName }} · {{ props.opportunity.location }} ({{
+                  props.opportunity.workMode
+                }})
+              </p>
             </div>
-            <h2
-              :id="`opportunity-modal-title-${props.opportunity.id}`"
-              class="modal__heading mt-2.5 text-xl font-bold tracking-tight text-white"
-            >
-              {{ props.opportunity.title }}
-            </h2>
-            <p class="mt-1 text-sm text-slate-400">
-              {{ props.opportunity.companyName }} · {{ props.opportunity.location }} ({{
-                props.opportunity.workMode
-              }})
-            </p>
           </div>
 
           <button
@@ -198,20 +239,54 @@ onUnmounted(() => {
               </span>
             </div>
           </section>
+          <section
+            v-if="reportOpen"
+            class="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-3"
+          >
+            <p class="text-xs font-bold text-amber-200">Report suspicious or inaccurate listing</p>
+            <p v-if="reportError" class="text-xs text-rose-300">{{ reportError }}</p>
+            <input
+              v-model="reportReason"
+              type="text"
+              placeholder="Reason"
+              class="h-9 w-full rounded-lg border border-white/15 bg-[#0a0a13] px-3 text-xs text-white outline-none"
+            />
+            <textarea
+              v-model="reportDescription"
+              rows="2"
+              placeholder="Describe the issue (at least 10 characters)..."
+              class="w-full rounded-lg border border-white/15 bg-[#0a0a13] p-3 text-xs text-white outline-none"
+            ></textarea>
+            <div class="flex justify-end gap-2">
+              <button type="button" class="button button--outline button--sm border-white/15 text-xs text-slate-300" @click="reportOpen = false">Cancel</button>
+              <button type="button" class="button button--primary button--sm text-xs" @click="submitListingReport">Submit Report</button>
+            </div>
+          </section>
         </div>
 
         <div
           class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#11111d] px-6 py-4"
         >
-          <button
-            v-ripple
-            type="button"
-            class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200"
-            @click="emit('toggle-save', props.opportunity.id)"
-          >
-            <Bookmark class="size-4" :class="{ 'fill-current text-violet-400': props.saved }" />
-            <span>{{ props.saved ? 'Saved to shortlist' : 'Save opportunity' }}</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              v-ripple
+              type="button"
+              class="button button--outline button--sm border-white/15 bg-white/5 text-slate-200"
+              @click="emit('toggle-save', props.opportunity.id)"
+            >
+              <Bookmark class="size-4" :class="{ 'fill-current text-violet-400': props.saved }" />
+              <span>{{ props.saved ? 'Saved' : 'Save' }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="button button--outline button--sm border-white/15 bg-white/5 text-slate-300 hover:text-amber-300"
+              @click="reportOpen = !reportOpen"
+            >
+              <Flag class="size-3.5" />
+              <span>Report</span>
+            </button>
+          </div>
 
           <div class="flex flex-wrap items-center gap-2.5">
             <button

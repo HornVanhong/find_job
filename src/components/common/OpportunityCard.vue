@@ -11,6 +11,7 @@ import {
   Sparkles,
 } from 'lucide-vue-next'
 import SpotlightCard from '@/components/aceternity/SpotlightCard.vue'
+import CompanyLogo from '@/components/common/CompanyLogo.vue'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type { Opportunity } from '@/types/opportunity'
 
@@ -30,16 +31,6 @@ const emit = defineEmits<{
   (e: 'select', id: string): void
   (e: 'toggle-save', id: string): void
 }>()
-
-const companyMonogram = computed(() =>
-  props.opportunity.companyName
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => word[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase(),
-)
 
 const themeAccent = computed(() => {
   const map: Record<string, { headerBg: string; avatar: string; stripe: string }> = {
@@ -97,13 +88,12 @@ const extraSkillsCount = computed(() =>
         <div class="px-5 pt-4 pb-4 sm:px-6">
           <div class="flex items-start justify-between gap-3">
             <div class="flex min-w-0 items-center gap-3">
-              <div
-                class="grid size-11 shrink-0 place-items-center rounded-xl border text-xs font-bold tracking-tight"
-                :class="themeAccent.avatar"
-                aria-hidden="true"
-              >
-                {{ companyMonogram }}
-              </div>
+              <CompanyLogo
+                :name="props.opportunity.companyName"
+                :logo-url="props.opportunity.companyLogoUrl"
+                size-class="size-11 rounded-xl text-xs"
+                :fallback-class="themeAccent.avatar"
+              />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5">
                   <span class="truncate text-[13px] font-bold text-white">

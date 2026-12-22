@@ -18,6 +18,8 @@ export interface CompanySummary {
   verificationStatus: VerificationStatus
   verificationChecks: string[]
   description: string
+  website?: string | null
+  logoUrl?: string | null
   openRolesCount: number
   isSample: true
 }
@@ -28,6 +30,7 @@ export interface Opportunity {
   companyId: string
   companyName: string
   companyIndustry: string
+  companyLogoUrl?: string | null
   companyVerified: boolean
   location: string
   workMode: WorkMode
@@ -91,18 +94,27 @@ export interface OpportunityFilterState {
   sortBy: OpportunitySort
 }
 
-export type ApplicationStatus = 'submitted' | 'in_review' | 'interview' | 'withdrawn'
+export type ApplicationStatus =
+  | 'submitted'
+  | 'in_review'
+  | 'interview'
+  | 'hired'
+  | 'rejected'
+  | 'withdrawn'
 
 export interface ApplicationDocumentMeta {
+  id?: string
   originalName: string
   mimeType: string
   sizeBytes: number
+  contentUrl?: string
 }
 
 export interface SavedCvDocument extends ApplicationDocumentMeta {
   id: string
   uploadedAt: string
   dataUrl?: string
+  contentUrl?: string
   isSample?: boolean
 }
 
@@ -128,7 +140,7 @@ export interface JobApplication {
   status: ApplicationStatus
   appliedAt: string
   events: JobApplicationEvent[]
-  isSample: true
+  isSample: boolean
 }
 
 export interface ApplicationSubmissionInput {
@@ -140,5 +152,6 @@ export interface ApplicationSubmissionInput {
   portfolioUrl?: string
   coverLetter?: string
   cvDocument: ApplicationDocumentMeta
+  cvFile?: File
   confirmedChecklistItems: string[]
 }

@@ -17,15 +17,16 @@ import AppFooter from '@/components/common/AppFooter.vue'
 import AppNavbar from '@/components/common/AppNavbar.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
 import CvDocumentPreview from '@/components/common/CvDocumentPreview.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useOpportunityStore } from '@/stores/opportunities'
 import { formatFileSize, isValidCvDocument } from '@/utils/applicationValidation'
 import {
-  MAX_PERSISTED_CV_DATA_URL_BYTES,
+  buildSampleCvPdfBytes,
   createSamplePdfDataUrl,
   isPdfDocument,
-  readFileAsDataUrl,
 } from '@/utils/cvDocument'
 
+const authStore = useAuthStore()
 const store = useOpportunityStore()
 
 const isDragging = ref(false)
@@ -68,19 +69,9 @@ async function processSelectedFile(file: File | undefined): Promise<void> {
 
   isProcessing.value = true
   try {
-    const sessionUrl = typeof URL !== 'undefined' ? URL.createObjectURL(file) : undefined
-    let dataUrl: string | undefined
-    if (file.size <= MAX_PERSISTED_CV_DATA_URL_BYTES) {
-      dataUrl = await readFileAsDataUrl(file)
-    }
-    store.setSavedCv({
-      ...meta,
-      dataUrl,
-      sessionUrl,
-      isSample: false,
-    })
+    await store.uploadCvFile(file, true)
   } catch (err) {
-    uploadError.value = err instanceof Error ? err.message : 'Unable to read CV file.'
+    uploadError.value = err instanceof Error ? err.message : 'Unable to upload CV file.'
   } finally {
     isProcessing.value = false
     if (fileInputRef.value) {
@@ -99,8 +90,24 @@ function handleDrop(event: DragEvent): void {
   void processSelectedFile(event.dataTransfer?.files?.[0])
 }
 
-function loadSampleCvTemplate(): void {
+async function loadSampleCvTemplate(): Promise<void> {
   uploadError.value = ''
+  if (authStore.isCandidate) {
+    isProcessing.value = true
+    try {
+      const pdfBytes = buildSampleCvPdfBytes()
+      const file = new File([pdfBytes.slice().buffer], 'nextstep-sample-cv-template.pdf', {
+        type: 'application/pdf',
+      })
+      await store.uploadCvFile(file, true)
+    } catch (err) {
+      uploadError.value = err instanceof Error ? err.message : 'Unable to upload sample CV.'
+    } finally {
+      isProcessing.value = false
+    }
+    return
+  }
+
   const dataUrl = createSamplePdfDataUrl()
   const approxBytes = Math.round((dataUrl.length * 3) / 4)
   store.setSavedCv({

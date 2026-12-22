@@ -21,6 +21,7 @@ import heroStudentDarkUrl from '@/assets/hero-student-dark.jpg'
 import BackgroundBeams from '@/components/aceternity/BackgroundBeams.vue'
 import MovingBorder from '@/components/aceternity/MovingBorder.vue'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import CompanyLogo from '@/components/common/CompanyLogo.vue'
 import {
   CAMBODIA_LOCATIONS,
   CAREER_JOURNEY_STAGES,
@@ -280,11 +281,12 @@ function searchByTerm(term: string): void {
                   class="flex w-full min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5 text-left transition hover:border-violet-400/40 hover:bg-violet-500/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
                   @click="store.openOpportunity(job.id)"
                 >
-                  <div
-                    class="grid size-8 shrink-0 place-items-center rounded-lg bg-violet-500/20 text-xs font-bold text-violet-300"
-                  >
-                    {{ job.companyName.slice(0, 1) }}
-                  </div>
+                  <CompanyLogo
+                    :name="job.companyName"
+                    :logo-url="job.companyLogoUrl"
+                    size-class="size-8 rounded-lg text-xs"
+                    fallback-class="border-violet-500/30 bg-violet-500/20 text-violet-300"
+                  />
                   <div class="min-w-0 flex-1">
                     <p class="truncate text-xs font-bold text-white">{{ job.title }}</p>
                     <p class="truncate text-[11px] text-slate-400">

@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 dist-ssr/
+backend/target/
+backend/storage/
+*.mv.db
+*.trace.db
 
 # Logs
 logs/

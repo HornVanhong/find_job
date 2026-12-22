@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { Bookmark, MapPin, ShieldCheck } from 'lucide-vue-next'
+import CompanyLogo from '@/components/common/CompanyLogo.vue'
 import type { Opportunity } from '@/types/opportunity'
 
 interface Props {
@@ -18,16 +18,6 @@ const emit = defineEmits<{
   (e: 'select', id: string): void
   (e: 'toggle-save', id: string): void
 }>()
-
-const monogram = computed(() =>
-  props.opportunity.companyName
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => word[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase(),
-)
 </script>
 
 <template>
@@ -46,18 +36,16 @@ const monogram = computed(() =>
     ></span>
 
     <div class="flex items-start gap-3 p-4">
-      <div class="avatar avatar--sm avatar--soft shrink-0" aria-hidden="true">
-        <span
-          class="avatar__fallback border font-bold"
-          :class="
-            props.selected
-              ? 'border-violet-500/40 bg-violet-500/20 text-violet-200'
-              : 'border-white/10 bg-white/5 text-slate-200'
-          "
-        >
-          {{ monogram }}
-        </span>
-      </div>
+      <CompanyLogo
+        :name="props.opportunity.companyName"
+        :logo-url="props.opportunity.companyLogoUrl"
+        size-class="size-9 rounded-xl text-xs"
+        :fallback-class="
+          props.selected
+            ? 'border-violet-500/40 bg-violet-500/20 text-violet-200'
+            : 'border-white/10 bg-white/5 text-slate-200'
+        "
+      />
 
       <div class="min-w-0 flex-1">
         <div class="flex items-start justify-between gap-2">

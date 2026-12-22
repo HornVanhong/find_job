@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from 'lucide-vue-next'
 import BaseBadge from '@/components/common/BaseBadge.vue'
+import CompanyLogo from '@/components/common/CompanyLogo.vue'
 import { useOpportunityStore } from '@/stores/opportunities'
 import type { CompanySummary, Opportunity } from '@/types/opportunity'
 
@@ -33,17 +34,6 @@ const emit = defineEmits<{
   (e: 'toggle-save', id: string): void
   (e: 'reset-filters'): void
 }>()
-
-const monogram = computed(() => {
-  if (!props.opportunity) return ''
-  return props.opportunity.companyName
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => word[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase()
-})
 </script>
 
 <template>
@@ -56,11 +46,12 @@ const monogram = computed(() => {
       <div class="border-b border-white/10 p-6">
         <div class="flex items-start justify-between gap-4">
           <div class="flex min-w-0 items-start gap-3.5">
-            <div class="avatar avatar--soft shrink-0" aria-hidden="true">
-              <span class="avatar__fallback border border-violet-500/35 bg-violet-500/20 font-bold text-violet-200">
-                {{ monogram }}
-              </span>
-            </div>
+            <CompanyLogo
+              :name="props.opportunity.companyName"
+              :logo-url="props.opportunity.companyLogoUrl || props.company?.logoUrl"
+              size-class="size-11 rounded-xl text-xs"
+              fallback-class="border-violet-500/35 bg-violet-500/20 text-violet-200"
+            />
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-semibold text-slate-300">
