@@ -5,11 +5,16 @@ import {
   ArrowLeft,
   ArrowRight,
   Building2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
   GraduationCap,
   Info,
   Lock,
   Mail,
+  PlusCircle,
   ShieldCheck,
+  User,
   UserCheck,
 } from 'lucide-vue-next'
 import BackgroundBeams from '@/components/aceternity/BackgroundBeams.vue'
@@ -28,6 +33,7 @@ const registerRole = ref<'CANDIDATE' | 'EMPLOYER'>('CANDIDATE')
 
 const email = ref('')
 const password = ref('')
+const showPassword = ref(false)
 const fullName = ref('')
 const phone = ref('')
 const location = ref('Phnom Penh')
@@ -72,7 +78,7 @@ async function handleSubmit(): Promise<void> {
     if (err instanceof ApiClientError) {
       errorMessage.value = err.message
     } else {
-      errorMessage.value = 'Backend API is unreachable. Start the Spring Boot server on port 8080.'
+      errorMessage.value = 'Backend API is unreachable. Start the Spring Boot server on port 8085.'
     }
   }
 }
@@ -126,183 +132,340 @@ async function handleSubmit(): Promise<void> {
           </div>
 
           <!-- Right Auth Card -->
-          <div class="card card--default border border-white/12 bg-[#10101c]/95 p-6 shadow-2xl sm:p-8">
-            <div class="grid grid-cols-2 gap-2 rounded-xl border border-white/10 bg-[#0a0a13] p-1">
-              <button
-                type="button"
-                class="button button--sm text-xs"
-                :class="mode === 'login' ? 'button--primary' : 'button--ghost text-slate-300'"
-                @click="mode = 'login'; errorMessage = ''"
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                class="button button--sm text-xs"
-                :class="mode === 'register' ? 'button--primary' : 'button--ghost text-slate-300'"
-                @click="mode = 'register'; errorMessage = ''"
-              >
-                Create Account
-              </button>
+          <div class="relative">
+            <!-- Subtle dot-matrix corner accents matching showcase -->
+            <div
+              class="pointer-events-none absolute -top-5 -left-5 hidden grid-cols-4 gap-2 opacity-25 sm:grid"
+              aria-hidden="true"
+            >
+              <span v-for="n in 16" :key="`tl-${n}`" class="size-1 rounded-full bg-violet-400"></span>
+            </div>
+            <div
+              class="pointer-events-none absolute -right-5 -bottom-5 hidden grid-cols-4 gap-2 opacity-25 sm:grid"
+              aria-hidden="true"
+            >
+              <span v-for="n in 16" :key="`br-${n}`" class="size-1 rounded-full bg-violet-400"></span>
             </div>
 
-            <form class="mt-6 space-y-4" @submit.prevent="handleSubmit">
+            <div
+              class="relative overflow-hidden rounded-[24px] border border-violet-400/30 bg-gradient-to-b from-[#171336]/95 via-[#121026]/95 to-[#0b0a18]/98 p-6 shadow-[0_24px_80px_rgba(88,48,210,0.32)] ring-1 ring-white/10 backdrop-blur-xl sm:p-8"
+              style="--mui-field-outer: #121026"
+            >
+              <!-- Ambient Radial Glows -->
               <div
-                v-if="errorMessage"
-                role="alert"
-                class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200"
+                class="pointer-events-none absolute -top-16 -right-12 size-44 rounded-full bg-[#7c4dff]/20 blur-3xl"
+                aria-hidden="true"
+              ></div>
+              <div
+                class="pointer-events-none absolute -bottom-20 -left-12 size-44 rounded-full bg-[#6035f5]/20 blur-3xl"
+                aria-hidden="true"
+              ></div>
+
+              <!-- Pill Segmented Control -->
+              <div
+                role="tablist"
+                aria-label="Authentication mode"
+                class="relative grid grid-cols-2 rounded-full border border-white/15 bg-[#090816]/80 p-1"
               >
-                {{ errorMessage }}
-              </div>
-
-              <!-- Role selector on Register -->
-              <div v-if="mode === 'register'" class="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  class="flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition"
+                  role="tab"
+                  :aria-selected="mode === 'login'"
+                  class="relative flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-semibold transition-all"
                   :class="
-                    registerRole === 'CANDIDATE'
-                      ? 'border-violet-400/60 bg-violet-500/15 text-white'
-                      : 'border-white/10 bg-[#0a0a13] text-slate-400 hover:border-white/20'
+                    mode === 'login'
+                      ? 'bg-gradient-to-r from-[#8b5cf6] via-[#734bff] to-[#5b36e8] text-white shadow-[0_6px_22px_rgba(115,75,255,0.45)]'
+                      : 'text-slate-300 hover:text-white'
                   "
-                  @click="registerRole = 'CANDIDATE'"
+                  @click="mode = 'login'; errorMessage = ''"
                 >
-                  <GraduationCap class="size-4 shrink-0 text-violet-400" />
-                  <div>
-                    <p class="font-bold">Candidate</p>
-                    <p class="text-[11px] text-slate-400">Apply &amp; upload CV</p>
-                  </div>
+                  <User class="size-3.5" />
+                  <span>Sign In</span>
                 </button>
                 <button
                   type="button"
-                  class="flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition"
+                  role="tab"
+                  :aria-selected="mode === 'register'"
+                  class="relative flex h-10 w-full items-center justify-center gap-2 rounded-full text-xs font-semibold transition-all"
                   :class="
-                    registerRole === 'EMPLOYER'
-                      ? 'border-violet-400/60 bg-violet-500/15 text-white'
-                      : 'border-white/10 bg-[#0a0a13] text-slate-400 hover:border-white/20'
+                    mode === 'register'
+                      ? 'bg-gradient-to-r from-[#8b5cf6] via-[#734bff] to-[#5b36e8] text-white shadow-[0_6px_22px_rgba(115,75,255,0.45)]'
+                      : 'text-slate-300 hover:text-white'
                   "
-                  @click="registerRole = 'EMPLOYER'"
+                  @click="mode = 'register'; errorMessage = ''"
                 >
-                  <Building2 class="size-4 shrink-0 text-emerald-400" />
-                  <div>
-                    <p class="font-bold">Employer</p>
-                    <p class="text-[11px] text-slate-400">Post roles &amp; review</p>
-                  </div>
+                  <PlusCircle class="size-3.5" />
+                  <span>Create Account</span>
                 </button>
               </div>
 
-              <label class="mui-field h-12 gap-2.5 px-3.5">
-                <span class="mui-field-label">Email address *</span>
-                <Mail class="size-4 shrink-0 text-slate-400" />
-                <input
-                  v-model="email"
-                  type="email"
-                  required
-                  autocomplete="email"
-                  placeholder="you@example.com"
-                  class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
-                />
-              </label>
-
-              <label class="mui-field h-12 gap-2.5 px-3.5">
-                <span class="mui-field-label">Password *</span>
-                <Lock class="size-4 shrink-0 text-slate-400" />
-                <input
-                  v-model="password"
-                  type="password"
-                  required
-                  minlength="8"
-                  :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
-                  placeholder="At least 8 characters"
-                  class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
-                />
-              </label>
-
-              <template v-if="mode === 'register' && registerRole === 'CANDIDATE'">
-                <label class="mui-field h-12 gap-2.5 px-3.5">
-                  <span class="mui-field-label">Full name</span>
-                  <UserCheck class="size-4 shrink-0 text-slate-400" />
-                  <input
-                    v-model="fullName"
-                    type="text"
-                    placeholder="e.g., Sokha Dara"
-                    class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
-                  />
-                </label>
-
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <label class="mui-field h-12 px-3.5">
-                    <span class="mui-field-label">Phone (optional)</span>
-                    <input
-                      v-model="phone"
-                      type="tel"
-                      placeholder="+855 12 345 678"
-                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+              <!-- Shield-Lock Emblem Header -->
+              <div class="relative mt-6 flex items-center gap-4">
+                <div class="relative grid size-14 shrink-0 place-items-center" aria-hidden="true">
+                  <svg class="size-14" viewBox="0 0 64 64" fill="none">
+                    <defs>
+                      <linearGradient id="authShieldBg" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.35" />
+                        <stop offset="100%" stop-color="#4c1d95" stop-opacity="0.18" />
+                      </linearGradient>
+                      <linearGradient id="authShieldStroke" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#a78bfa" />
+                        <stop offset="100%" stop-color="#6d28d9" />
+                      </linearGradient>
+                    </defs>
+                    <ellipse
+                      cx="32"
+                      cy="34"
+                      rx="25"
+                      ry="9"
+                      transform="rotate(-14 32 34)"
+                      stroke="#7c3aed"
+                      stroke-opacity="0.55"
+                      stroke-width="1.5"
                     />
-                  </label>
-                  <label class="mui-field h-12 px-3.5">
-                    <span class="mui-field-label">City / Province</span>
-                    <input
-                      v-model="location"
-                      type="text"
-                      placeholder="Phnom Penh"
-                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+                    <path
+                      d="M32 7L51 14.5V29.5C51 42.2 42.8 52.3 32 56.5C21.2 52.3 13 42.2 13 29.5V14.5L32 7Z"
+                      fill="url(#authShieldBg)"
+                      stroke="url(#authShieldStroke)"
+                      stroke-width="1.75"
                     />
-                  </label>
+                    <rect x="25" y="29" width="14" height="11" rx="2.5" fill="#e9d5ff" />
+                    <path
+                      d="M28 29V25.8C28 23.6 29.8 21.8 32 21.8C34.2 21.8 36 23.6 36 25.8V29"
+                      stroke="#e9d5ff"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    />
+                    <circle cx="32" cy="34" r="1.4" fill="#4c1d95" />
+                  </svg>
                 </div>
-              </template>
 
-              <template v-if="mode === 'register' && registerRole === 'EMPLOYER'">
-                <label class="mui-field h-12 px-3.5">
-                  <span class="mui-field-label">Company name *</span>
+                <div>
+                  <h2 class="text-xl font-extrabold tracking-tight text-white">
+                    {{ mode === 'login' ? 'Welcome back' : 'Create your account' }}
+                  </h2>
+                  <p class="mt-0.5 text-xs leading-5 text-slate-300/85">
+                    {{
+                      mode === 'login'
+                        ? 'Sign in with your email and password to access your workspace.'
+                        : 'Select Candidate or Employer to unlock full-stack features.'
+                    }}
+                  </p>
+                </div>
+              </div>
+
+              <form class="relative mt-6 space-y-4" @submit.prevent="handleSubmit">
+                <div
+                  v-if="errorMessage"
+                  role="alert"
+                  class="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200"
+                >
+                  {{ errorMessage }}
+                </div>
+
+                <!-- Role selector on Register -->
+                <div v-if="mode === 'register'" class="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition"
+                    :class="
+                      registerRole === 'CANDIDATE'
+                        ? 'border-violet-400/60 bg-violet-500/18 text-white shadow-sm shadow-violet-500/20'
+                        : 'border-white/10 bg-[#0b0a17]/90 text-slate-400 hover:border-white/25'
+                    "
+                    @click="registerRole = 'CANDIDATE'"
+                  >
+                    <GraduationCap class="size-4 shrink-0 text-violet-300" />
+                    <div>
+                      <p class="font-bold">Candidate</p>
+                      <p class="text-[11px] text-slate-400">Apply &amp; upload CV</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    class="flex items-center gap-2.5 rounded-xl border p-3 text-left text-xs transition"
+                    :class="
+                      registerRole === 'EMPLOYER'
+                        ? 'border-violet-400/60 bg-violet-500/18 text-white shadow-sm shadow-violet-500/20'
+                        : 'border-white/10 bg-[#0b0a17]/90 text-slate-400 hover:border-white/25'
+                    "
+                    @click="registerRole = 'EMPLOYER'"
+                  >
+                    <Building2 class="size-4 shrink-0 text-emerald-400" />
+                    <div>
+                      <p class="font-bold">Employer</p>
+                      <p class="text-[11px] text-slate-400">Post roles &amp; review</p>
+                    </div>
+                  </button>
+                </div>
+
+                <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4 focus-within:border-violet-400/75">
+                  <span class="mui-field-label inline-flex items-center gap-1.5 text-slate-300">
+                    <Mail class="size-3 text-slate-300" />
+                    <span>Email address *</span>
+                  </span>
                   <input
-                    v-model="companyName"
-                    type="text"
+                    v-model="email"
+                    type="email"
                     required
-                    placeholder="e.g., Angkor Tech Co."
-                    class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
+                    autocomplete="email"
+                    placeholder="you@example.com"
+                    class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
                   />
                 </label>
-                <div class="grid gap-4 sm:grid-cols-2">
-                  <label class="mui-field h-12 px-3.5">
-                    <span class="mui-field-label">Industry</span>
-                    <input
-                      v-model="industry"
-                      type="text"
-                      placeholder="Software & Cloud"
-                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
-                    />
-                  </label>
-                  <label class="mui-field h-12 px-3.5">
-                    <span class="mui-field-label">Headquarters</span>
-                    <input
-                      v-model="location"
-                      type="text"
-                      placeholder="Phnom Penh"
-                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
-                    />
-                  </label>
-                </div>
-              </template>
 
-              <button
-                v-ripple
-                type="submit"
-                :disabled="authStore.isBusy"
-                class="button button--primary h-11 w-full !rounded-xl shadow-md shadow-[#734bff]/35 disabled:opacity-60"
-              >
-                <span>
-                  {{
-                    authStore.isBusy
-                      ? 'Submitting...'
-                      : mode === 'login'
-                        ? 'Sign In'
-                        : 'Create Account'
-                  }}
-                </span>
-                <ArrowRight class="size-4" />
-              </button>
-            </form>
+                <div class="space-y-1.5">
+                  <label class="mui-field h-12 gap-2 !bg-[#0e0c1f]/90 px-4 focus-within:border-violet-400/75">
+                    <span class="mui-field-label inline-flex items-center gap-1.5 text-slate-300">
+                      <Lock class="size-3 text-slate-300" />
+                      <span>Password *</span>
+                    </span>
+                    <input
+                      v-model="password"
+                      :type="showPassword ? 'text' : 'password'"
+                      required
+                      minlength="8"
+                      :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
+                      placeholder="At least 8 characters"
+                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                    />
+                    <button
+                      type="button"
+                      class="-mr-1 grid size-8 shrink-0 place-items-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-violet-400"
+                      :aria-label="showPassword ? 'Hide password' : 'Show password'"
+                      :aria-pressed="showPassword"
+                      @click="showPassword = !showPassword"
+                    >
+                      <EyeOff v-if="showPassword" class="size-4" />
+                      <Eye v-else class="size-4" />
+                    </button>
+                  </label>
+
+                  <p
+                    v-if="mode === 'register'"
+                    class="flex items-center gap-1.5 px-1 text-[11px]"
+                    :class="password.length >= 8 ? 'text-emerald-400' : 'text-slate-400'"
+                  >
+                    <CheckCircle2 class="size-3.5 shrink-0" />
+                    <span>Minimum 8 characters required</span>
+                  </p>
+                </div>
+
+                <template v-if="mode === 'register' && registerRole === 'CANDIDATE'">
+                  <label class="mui-field h-12 gap-2.5 !bg-[#0e0c1f]/90 px-4">
+                    <span class="mui-field-label inline-flex items-center gap-1.5 text-slate-300">
+                      <UserCheck class="size-3 text-slate-300" />
+                      <span>Full name</span>
+                    </span>
+                    <input
+                      v-model="fullName"
+                      type="text"
+                      placeholder="e.g., Sokha Dara"
+                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                    />
+                  </label>
+
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4">
+                      <span class="mui-field-label">Phone (optional)</span>
+                      <input
+                        v-model="phone"
+                        type="tel"
+                        placeholder="+855 12 345 678"
+                        class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                      />
+                    </label>
+                    <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4">
+                      <span class="mui-field-label">City / Province</span>
+                      <input
+                        v-model="location"
+                        type="text"
+                        placeholder="Phnom Penh"
+                        class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                      />
+                    </label>
+                  </div>
+                </template>
+
+                <template v-if="mode === 'register' && registerRole === 'EMPLOYER'">
+                  <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4">
+                    <span class="mui-field-label">Company name *</span>
+                    <input
+                      v-model="companyName"
+                      type="text"
+                      required
+                      placeholder="e.g., Angkor Tech Co."
+                      class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                    />
+                  </label>
+                  <div class="grid gap-4 sm:grid-cols-2">
+                    <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4">
+                      <span class="mui-field-label">Industry</span>
+                      <input
+                        v-model="industry"
+                        type="text"
+                        placeholder="Software & Cloud"
+                        class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                      />
+                    </label>
+                    <label class="mui-field h-12 !bg-[#0e0c1f]/90 px-4">
+                      <span class="mui-field-label">Headquarters</span>
+                      <input
+                        v-model="location"
+                        type="text"
+                        placeholder="Phnom Penh"
+                        class="w-full bg-transparent text-sm text-white outline-none placeholder:text-slate-400/70"
+                      />
+                    </label>
+                  </div>
+                </template>
+
+                <button
+                  v-ripple
+                  type="submit"
+                  :disabled="authStore.isBusy"
+                  class="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#a855f7] via-[#7c3aed] to-[#6366f1] text-sm font-bold text-white shadow-[0_12px_32px_rgba(124,58,237,0.45)] transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400 disabled:opacity-60"
+                >
+                  <span>
+                    {{
+                      authStore.isBusy
+                        ? 'Submitting...'
+                        : mode === 'login'
+                          ? 'Sign In'
+                          : 'Create Account'
+                    }}
+                  </span>
+                  <ArrowRight class="size-4" />
+                </button>
+
+                <div class="flex items-center justify-center gap-2 pt-2 text-xs text-slate-400">
+                  <span class="h-px w-8 bg-white/10" aria-hidden="true"></span>
+                  <p>
+                    <template v-if="mode === 'login'">
+                      New to NextStep?
+                      <button
+                        type="button"
+                        class="font-semibold text-violet-300 underline-offset-4 hover:text-violet-200 hover:underline"
+                        @click="mode = 'register'; errorMessage = ''"
+                      >
+                        Create Account
+                      </button>
+                    </template>
+                    <template v-else>
+                      Already have an account?
+                      <button
+                        type="button"
+                        class="font-semibold text-violet-300 underline-offset-4 hover:text-violet-200 hover:underline"
+                        @click="mode = 'login'; errorMessage = ''"
+                      >
+                        Sign In
+                      </button>
+                    </template>
+                  </p>
+                  <span class="h-px w-8 bg-white/10" aria-hidden="true"></span>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       </div>
